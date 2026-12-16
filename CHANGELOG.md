@@ -7,6 +7,8 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+## [0.3.0-alpha.1] — 2026-12-16 · Favoris en priorité
+
 ### Ajouté
 
 - Bouton **⟳** en haut de la fenêtre : cherche une mise à jour tout de suite
