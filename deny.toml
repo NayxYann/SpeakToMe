@@ -9,7 +9,14 @@ targets = [
 [advisories]
 version = 2
 yanked = "deny"
-ignore = []
+ignore = [
+    # curve25519-dalek (via x25519-dalek) : défaut du seul moteur AVX-512, que
+    # SpeakToMe n'active jamais (Rust stable, ni `curve25519_dalek_backend`, ni
+    # `target-cpu=native`) ; X25519 n'utilise pas les opérations touchées.
+    # Toutes les versions jusqu'à 5.0.0 sont listées : pas de version corrigée.
+    # https://github.com/dalek-cryptography/curve25519-dalek/issues/934
+    { id = "RUSTSEC-2026-0620", reason = "moteur AVX-512 jamais activé" },
+]
 
 [licenses]
 version = 2
