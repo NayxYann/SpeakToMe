@@ -313,9 +313,8 @@ mod tests {
             .collect();
         let mut d = Denoiser::new();
         let mut y = Vec::new();
-        for chunk in x.chunks_exact(FRAME) {
-            let mut f = [0.0; FRAME];
-            f.copy_from_slice(chunk);
+        for chunk in x.as_chunks::<FRAME>().0 {
+            let mut f = *chunk;
             d.process(&mut f, 0.5);
             y.extend_from_slice(&f);
         }
@@ -333,9 +332,8 @@ mod tests {
         let x: Vec<f32> = voice(4800, 5).iter().map(|s| s * 32767.0).collect();
         let mut d = Denoiser::new();
         let mut y = Vec::new();
-        for chunk in x.chunks_exact(FRAME) {
-            let mut f = [0.0; FRAME];
-            f.copy_from_slice(chunk);
+        for chunk in x.as_chunks::<FRAME>().0 {
+            let mut f = *chunk;
             d.process(&mut f, 0.0);
             y.extend_from_slice(&f);
         }

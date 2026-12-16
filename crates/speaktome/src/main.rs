@@ -122,10 +122,17 @@ fn with_ui(f: impl FnOnce(&AppWindow, &Rc<RefCell<App>>)) {
     }
 }
 
-/// Texte de la ligne « version » des paramètres (appelé par `updater`).
+/// Texte de la ligne « version » des paramètres (appelé par `updater`, parfois
+/// pendant qu'une autre partie du code lit l'état : on remet alors à plus tard
+/// au lieu de planter).
 pub fn set_update_status(text: String) {
     with_ui(|ui, app| {
-        app.borrow_mut().update_status = text;
+        let Ok(mut a) = app.try_borrow_mut() else {
+            slint::Timer::single_shot(Duration::from_millis(0), move || set_update_status(text));
+            return;
+        };
+        a.update_status = text;
+        drop(a);
         apply_settings(ui, &app.borrow());
     });
 }
@@ -251,11 +258,12 @@ fn main() {
     }
 
     updater::install(&ui);
-    {
+    let (update_check, prerelease) = {
         let a = app.borrow();
-        if a.config.update_check && !demo {
-            updater::check_at_startup(&ui, a.config.update_prerelease);
-        }
+        (a.config.update_check && !demo, a.config.update_prerelease)
+    };
+    if update_check {
+        updater::check_at_startup(&ui, prerelease);
     }
 
     // Démarrage avec le système : fenêtre normale, réduite ou cachée.

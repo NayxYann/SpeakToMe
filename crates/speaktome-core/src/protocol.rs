@@ -229,8 +229,9 @@ pub fn decode_voice(rest: &[u8], frame: &mut crate::Frame) -> Option<()> {
     if rest.len() != crate::FRAME * 2 {
         return None;
     }
-    for (s, b) in frame.iter_mut().zip(rest.chunks_exact(2)) {
-        *s = i16::from_le_bytes([b[0], b[1]]);
+    let (pairs, _) = rest.as_chunks::<2>();
+    for (s, b) in frame.iter_mut().zip(pairs) {
+        *s = i16::from_le_bytes(*b);
     }
     Some(())
 }
