@@ -180,7 +180,7 @@ export component SettingsDialog inherits Rectangle {
                         Heading { text: @tr("CONNEXION"); }
                         Row {
                             title: @tr("Se connecter aux favoris au démarrage");
-                            hint: @tr("Le premier favori présent sur le réseau, dans l’ordre d’ajout. La voix passe quand il se connecte aussi (à la main, ou avec la même option).");
+                            hint: @tr("Un favori déjà connecté à toi est rejoint en priorité ; sinon le premier favori présent, dans l’ordre d’ajout. La voix passe quand il se connecte aussi.");
                             Toggle { on: root.s.autoconnect; toggled(v) => { root.changed("autoconnect", v ? 1 : 0); } }
                         }
                         Rectangle { height: 18px; }

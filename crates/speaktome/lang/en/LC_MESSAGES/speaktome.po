@@ -85,8 +85,8 @@ msgstr "The window's ✕ button"
 msgid "Le même code s’affiche sur l’autre écran : s’il est différent, quelqu’un s’est glissé entre vous."
 msgstr "The same code shows on the other screen: if it differs, someone got in between you."
 
-msgid "Le premier favori présent sur le réseau, dans l’ordre d’ajout. La voix passe quand il se connecte aussi (à la main, ou avec la même option)."
-msgstr "The first favorite on the network, in the order added. The voice flows when it connects too (by hand, or with the same option)."
+msgid "Un favori déjà connecté à toi est rejoint en priorité ; sinon le premier favori présent, dans l’ordre d’ajout. La voix passe quand il se connecte aussi."
+msgstr "A favorite already connected to you is joined first; otherwise the first favorite on the network, in the order added. The voice flows when it connects too."
 
 msgid "Les ordinateurs où SpeakToMe est ouvert apparaissent tout seuls. Sinon, ajoute son adresse IP en bas à gauche."
 msgstr "Computers running SpeakToMe show up by themselves. Otherwise, add its IP address at the bottom left."

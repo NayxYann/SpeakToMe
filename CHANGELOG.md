@@ -13,6 +13,8 @@ GitHub sont tirées de ce fichier.
   (le résultat s'affiche dans la barre d'état, le bandeau réapparaît s'il y en
   a une). Il tourne pendant la recherche, et s'allume quand une version est
   disponible.
+- **Connexion automatique aux favoris** : un favori qui se connecte à toi est
+  rejoint aussitôt, même si SpeakToMe attendait un autre favori.
 - **Favoris pendant une connexion** : « ajouter aux favoris » en attente,
   étoile à côté de « se déconnecter » en conversation.
 

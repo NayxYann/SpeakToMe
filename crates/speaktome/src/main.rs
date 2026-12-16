@@ -590,7 +590,7 @@ fn start_timers(ui: &AppWindow) {
             with_ui(|_, app| {
                 let next = {
                     let mut a = app.borrow_mut();
-                    if a.call.phase != Phase::Idle || !a.autoconnect.armed() {
+                    if a.call.phase == Phase::Talking || !a.autoconnect.armed() {
                         None
                     } else {
                         let favorites: Vec<Ipv4Addr> = a
@@ -599,12 +599,22 @@ fn start_timers(ui: &AppWindow) {
                             .iter()
                             .filter_map(|f| f.address.parse().ok())
                             .collect();
-                        let peers = a.peers.clone();
-                        a.autoconnect.next(
-                            &favorites,
-                            |ip| peers.iter().any(|p| p.address == ip && !p.busy),
-                            Instant::now(),
-                        )
+                        let invites: Vec<Ipv4Addr> = a.invites.iter().map(|i| i.address).collect();
+                        let current = a.call.address.parse().ok();
+                        // Un favori connecté à nous passe avant tout : on le rejoint.
+                        let join = a.autoconnect.join(&favorites, &invites, current);
+                        if join.is_some() {
+                            join
+                        } else if a.call.phase == Phase::Idle {
+                            let peers = a.peers.clone();
+                            a.autoconnect.next(
+                                &favorites,
+                                |ip| peers.iter().any(|p| p.address == ip && !p.busy),
+                                Instant::now(),
+                            )
+                        } else {
+                            None
+                        }
                     }
                 };
                 if let Some(ip) = next {
