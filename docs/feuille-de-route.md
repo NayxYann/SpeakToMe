@@ -29,6 +29,12 @@
 - [x] Panneau « son » sans chevauchement, préréglages du débruitage, 200 % visible.
 - [x] Menu ☰ comme LaunchMe ; plantage au démarrage journalisé ; test de démarrage en CI.
 
+## Publié — v0.3.0-alpha.1 « favoris en priorité »
+
+- [x] Bouton ⟳ pour chercher une mise à jour depuis la fenêtre principale.
+- [x] Favoris ajoutés ou retirés pendant une connexion.
+- [x] Connexion automatique : un favori connecté à nous est rejoint en priorité.
+
 ## Ensuite
 
 - [ ] Retours sur du vrai matériel (Windows et Linux, micros stéréo, pare-feu).
