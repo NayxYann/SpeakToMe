@@ -1,8 +1,10 @@
 //! Connexion automatique aux favoris au démarrage (désactivée par défaut).
 //!
 //! Règles reprises de DuoVoice 1.4.8 :
-//! - premier favori **présent sur le réseau** (annonce récente), dans l'ordre
-//!   d'ajout ; un favori absent n'empêche pas d'essayer les suivants ;
+//! - **priorité à un favori déjà connecté à nous** (ajout de SpeakToMe) : on
+//!   le rejoint aussitôt, même si l'on attendait un autre favori ;
+//! - sinon, premier favori **présent sur le réseau** (annonce récente), dans
+//!   l'ordre d'ajout ; un favori absent n'empêche pas d'essayer les suivants ;
 //! - au plus trois essais par adresse, espacés de 5 s puis 15 s (un essai
 //!   échoue si le micro ou la sortie ne s'ouvrent pas) ;
 //! - toute connexion ou déconnexion manuelle désarme jusqu'au prochain lancement ;
@@ -40,6 +42,23 @@ impl AutoConnect {
     pub fn disarm(&mut self) {
         self.armed = false;
         self.attempts.clear();
+    }
+
+    /// Favori connecté à nous à rejoindre en priorité (premier dans l'ordre
+    /// d'ajout), s'il y en a un et que l'on n'est pas déjà connecté à lui.
+    pub fn join(
+        &self,
+        favorites: &[Ipv4Addr],
+        invites: &[Ipv4Addr],
+        current: Option<Ipv4Addr>,
+    ) -> Option<Ipv4Addr> {
+        if !self.armed {
+            return None;
+        }
+        favorites
+            .iter()
+            .copied()
+            .find(|a| invites.contains(a) && Some(*a) != current)
     }
 
     /// Favori à appeler maintenant, s'il y en a un. `present` dit si une
@@ -101,6 +120,22 @@ mod tests {
         assert!(a.next(&favs, ok, t + Duration::from_secs(19)).is_none());
         assert!(a.next(&favs, ok, t + Duration::from_secs(20)).is_some());
         assert!(a.next(&favs, ok, t + Duration::from_secs(120)).is_none());
+    }
+
+    #[test]
+    fn favori_connecte_a_nous_en_priorite() {
+        let mut a = AutoConnect::new(true);
+        let favs = [ip(1), ip(2), ip(3)];
+        // En attente du favori 1, le favori 2 se connecte à nous : on le rejoint.
+        assert_eq!(a.join(&favs, &[ip(2)], Some(ip(1))), Some(ip(2)));
+        // Déjà connecté à lui : rien à faire.
+        assert_eq!(a.join(&favs, &[ip(2)], Some(ip(2))), None);
+        // Un ordinateur qui n'est pas en favori ne compte pas.
+        assert_eq!(a.join(&favs, &[ip(9)], None), None);
+        // Premier dans l'ordre d'ajout.
+        assert_eq!(a.join(&favs, &[ip(3), ip(2)], None), Some(ip(2)));
+        a.disarm();
+        assert_eq!(a.join(&favs, &[ip(2)], None), None);
     }
 
     #[test]

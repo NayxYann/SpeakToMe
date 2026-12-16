@@ -51,6 +51,8 @@ pub struct App {
     autoconnect: AutoConnect,
     /// Résultat de la dernière recherche de mise à jour (paramètres).
     update_status: String,
+    /// Vérification lancée à la main (bouton ⟳) : résultat dans la barre d'état.
+    manual_update_check: bool,
 }
 
 impl App {
@@ -136,6 +138,15 @@ pub fn set_update_status(text: String) {
             slint::Timer::single_shot(Duration::from_millis(0), move || set_update_status(text));
             return;
         };
+        // Vérification demandée avec ⟳ : le résultat va aussi dans la barre d'état.
+        let searching = text == tr("recherche des mises à jour…");
+        ui.set_update_checking(searching);
+        if a.manual_update_check {
+            ui.set_status_message(text.clone().into());
+            if !searching {
+                a.manual_update_check = false;
+            }
+        }
         a.update_status = text;
         drop(a);
         apply_settings(ui, &app.borrow());
@@ -204,6 +215,7 @@ fn main() {
         outputs: Vec::new(),
         autoconnect,
         update_status: String::new(),
+        manual_update_check: false,
     };
     if let Ok(mut n) = app.shared.name.lock() {
         *n = app.network_name();
@@ -446,6 +458,7 @@ fn refresh_lists(ui: &AppWindow, app: &App) {
     ui.set_call_name(c.name.clone().into());
     ui.set_call_address(c.address.clone().into());
     ui.set_call_code(c.code.clone().into());
+    ui.set_call_favorite(!c.address.is_empty() && app.config.is_favorite(&c.address));
 }
 
 fn apply_sound(ui: &AppWindow, app: &App) {
@@ -577,7 +590,7 @@ fn start_timers(ui: &AppWindow) {
             with_ui(|_, app| {
                 let next = {
                     let mut a = app.borrow_mut();
-                    if a.call.phase != Phase::Idle || !a.autoconnect.armed() {
+                    if a.call.phase == Phase::Talking || !a.autoconnect.armed() {
                         None
                     } else {
                         let favorites: Vec<Ipv4Addr> = a
@@ -586,12 +599,22 @@ fn start_timers(ui: &AppWindow) {
                             .iter()
                             .filter_map(|f| f.address.parse().ok())
                             .collect();
-                        let peers = a.peers.clone();
-                        a.autoconnect.next(
-                            &favorites,
-                            |ip| peers.iter().any(|p| p.address == ip && !p.busy),
-                            Instant::now(),
-                        )
+                        let invites: Vec<Ipv4Addr> = a.invites.iter().map(|i| i.address).collect();
+                        let current = a.call.address.parse().ok();
+                        // Un favori connecté à nous passe avant tout : on le rejoint.
+                        let join = a.autoconnect.join(&favorites, &invites, current);
+                        if join.is_some() {
+                            join
+                        } else if a.call.phase == Phase::Idle {
+                            let peers = a.peers.clone();
+                            a.autoconnect.next(
+                                &favorites,
+                                |ip| peers.iter().any(|p| p.address == ip && !p.busy),
+                                Instant::now(),
+                            )
+                        } else {
+                            None
+                        }
                     }
                 };
                 if let Some(ip) = next {
@@ -867,8 +890,17 @@ fn wire_callbacks(ui: &AppWindow, app: &Rc<RefCell<App>>) {
     {
         let (ui_weak, app) = (ui.as_weak(), app.clone());
         ui.on_check_updates(move || {
-            let pre = app.borrow().config.update_prerelease;
-            updater::check(&ui_weak.unwrap(), pre);
+            let ui = ui_weak.unwrap();
+            // Déjà en cours : on ne relance pas.
+            if ui.get_update_checking() {
+                return;
+            }
+            let pre = {
+                let mut a = app.borrow_mut();
+                a.manual_update_check = true;
+                a.config.update_prerelease
+            };
+            updater::check(&ui, pre);
         });
     }
     ui.on_open_link(|url| {

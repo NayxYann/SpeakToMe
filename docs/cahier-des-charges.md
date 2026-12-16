@@ -58,8 +58,9 @@ Structure du code :
 - Plus rien reçu pendant 8 s : retour à l'attente.
 - Une seule conversation à la fois ; se connecter à un autre ordinateur
   déconnecte du précédent.
-- **Connexion automatique au démarrage** (désactivée par défaut) : premier
-  favori présent sur le réseau dans l'ordre d'ajout, au plus trois essais par
+- **Connexion automatique au démarrage** (désactivée par défaut) : un favori
+  déjà connecté à nous est rejoint en priorité (même si l'on attendait un autre
+  favori) ; sinon premier favori présent sur le réseau dans l'ordre d'ajout, au plus trois essais par
   adresse (5 s puis 15 s) ; toute action manuelle la désarme ; une conversation
   établie aussi. Si les deux ordinateurs ont l'option, ils se retrouvent seuls.
 

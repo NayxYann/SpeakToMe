@@ -172,6 +172,8 @@ export component AppWindow inherits Window {
     in property <string> call-code;
     in property <string> call-duration;
     in property <string> latency;
+    // L'ordinateur de la connexion en cours est-il dans les favoris ?
+    in property <bool> call-favorite;
     callback connect(string);
     callback disconnect();
 
@@ -212,6 +214,8 @@ export component AppWindow inherits Window {
     in property <string> version;
     in property <UpdateView> update;
     callback install-update();
+    // Bouton ⟳ de la barre du haut : chercher une mise à jour maintenant.
+    in property <bool> update-checking;
     callback dismiss-update();
     callback show-update-notes();
 
@@ -358,6 +362,14 @@ export component AppWindow inherits Window {
                             active: root.muted;
                             y: (parent.height - self.height) / 2;
                             clicked => { root.toggle-mute(); }
+                        }
+                        IconButton {
+                            icon: Icons.refresh;
+                            icon-size: 16px;
+                            spinning: root.update-checking;
+                            active: root.update.available;
+                            y: (parent.height - self.height) / 2;
+                            clicked => { root.check-updates(); }
                         }
                         IconButton {
                             icon: Icons.menu;
@@ -526,6 +538,13 @@ export component AppWindow inherits Window {
                                 spacing: 10px;
                                 alignment: start;
                                 Btn { text: @tr("se déconnecter"); icon: Icons.phone-off; has-icon: true; height: 38px; clicked => { root.disconnect(); } }
+                                Btn {
+                                    text: root.call-favorite ? @tr("retirer des favoris") : @tr("ajouter aux favoris");
+                                    icon: root.call-favorite ? Icons.trash : Icons.star;
+                                    has-icon: true;
+                                    height: 38px;
+                                    clicked => { root.toggle-favorite(root.call-address); }
+                                }
                             }
                         }
                     }
@@ -585,6 +604,14 @@ export component AppWindow inherits Window {
                                     clicked => { root.toggle-mute(); }
                                 }
                                 Btn { text: @tr("se déconnecter"); icon: Icons.phone-off; has-icon: true; danger: true; height: 38px; clicked => { root.disconnect(); } }
+                                // Étoile pleine d'accent : déjà en favori (clic : retirer).
+                                IconButton {
+                                    icon: Icons.star;
+                                    active: root.call-favorite;
+                                    width: 38px;
+                                    height: 38px;
+                                    clicked => { root.toggle-favorite(root.call-address); }
+                                }
                             }
                         }
                     }

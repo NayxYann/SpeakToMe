@@ -175,7 +175,13 @@ pub fn check(
 ) -> Result<Option<UpdateInfo>> {
     let current = Version::parse(current)?;
     let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=20");
-    let mut resp = agent()
+    // Délai total borné : la vérification ne reste jamais bloquée (bouton ⟳).
+    let checker: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(20)))
+        .user_agent(concat!("SpeakToMe/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .into();
+    let mut resp = checker
         .get(&url)
         .header("Accept", "application/vnd.github+json")
         .call()?;
