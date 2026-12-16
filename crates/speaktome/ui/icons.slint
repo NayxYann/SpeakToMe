@@ -1,3 +1,5 @@
+import { Theme } from "theme.slint";
+
 // Icônes de l'interface : Lucide (https://lucide.dev, licence ISC),
 // dessinées en blanc et recolorées avec `colorize`.
 
@@ -32,12 +34,13 @@ export global Icons {
     out property <image> file: @image-url("../../../assets/icons/ui/file-text.svg");
     out property <image> folder: @image-url("../../../assets/icons/ui/folder-open.svg");
     out property <image> lock: @image-url("../../../assets/icons/ui/lock.svg");
+    out property <image> menu: @image-url("../../../assets/icons/ui/menu.svg");
 }
 
 // Icône recolorée, centrée dans son cadre.
 export component Icon {
     in property <image> source;
-    in property <color> color: #b9b9c3;
+    in property <color> color: Theme.text-soft;
     in property <length> size: 16px;
     in property <angle> rotation: 0deg;
     width: root.size;

@@ -99,12 +99,17 @@ Structure du code :
 
 - Style LaunchMe : thème sombre, police à chasse fixe, panneaux encadrés avec
   leur nom posé sur la bordure, une couleur d'accent (lavande par défaut).
-- **Petite fenêtre** (820 × 580, minimum 740 × 520) : c'est un petit outil.
+- **Petite fenêtre** (900 × 640, minimum 820 × 600) : c'est un petit outil ;
+  rien ne doit se chevaucher à la taille minimale.
+- Thème **système, clair ou sombre** et couleur d'accent proposée ou libre,
+  comme LaunchMe 1.0 (toutes les couleurs passent par `Theme`).
 - Barre de gauche : *réseau* (invitations d'abord, puis ordinateurs présents),
   *favoris* (présent / absent), champ « ajouter une adresse IP ».
-- À droite : *ce pc* (nom sur le réseau, micro, paramètres, menu),
+- À droite : *ce pc* (nom sur le réseau, micro coupé, menu ☰ comme LaunchMe :
+  paramètres, journal, à propos, quitter),
   *connexion* / *conversation* (selon l'état), *son* (micro, sortie, vumètres,
-  débruitage, volume).
+  débruitage avec préréglages faible 30 % / équilibré 65 % / fort 90 %,
+  volume et « jusqu'à 200 % », « actualiser » à côté du titre « sortie »).
 - Barre d'état : message, « chiffré », nombre d'ordinateurs, version.
 - Paramètres : général (démarrage, fenêtre ✕, langue, mises à jour), connexion
   et son, apparence, raccourcis, à propos. Enregistrement immédiat.

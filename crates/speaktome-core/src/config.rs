@@ -44,8 +44,12 @@ pub struct Config {
     pub update_check: bool,
     /// None : selon la version installée (une préliminaire reçoit les préliminaires).
     pub update_prerelease: Option<bool>,
-    /// Indice de la couleur d'accent.
+    /// Indice de la couleur d'accent proposée ; `ACCENT_CUSTOM` : couleur libre.
     pub accent: u8,
+    /// Couleur libre « #rrggbb » (quand `accent == ACCENT_CUSTOM`).
+    pub accent_custom: Option<String>,
+    /// Thème : 0 comme le système, 1 clair, 2 sombre.
+    pub theme: u8,
     pub reduce_motion: bool,
     /// Taille de fenêtre retenue.
     pub window: Option<(f32, f32)>,
@@ -70,6 +74,8 @@ impl Default for Config {
             update_check: true,
             update_prerelease: None,
             accent: 0,
+            accent_custom: None,
+            theme: 0,
             reduce_motion: false,
             window: None,
         }
@@ -106,6 +112,13 @@ impl Config {
         self.noise_strength = self.noise_strength.clamp(0.0, 1.0);
         self.start_mode = self.start_mode.min(2);
         self.close_action = self.close_action.min(1);
+        self.theme = self.theme.min(2);
+        self.accent_custom = self.accent_custom.take().filter(|h| parse_hex(h).is_some());
+        if self.accent > ACCENT_CUSTOM
+            || (self.accent == ACCENT_CUSTOM && self.accent_custom.is_none())
+        {
+            self.accent = 0;
+        }
         self.name = clean_name(&self.name);
         self.favorites.dedup_by(|a, b| a.address == b.address);
         self
@@ -129,6 +142,34 @@ impl Config {
 
     pub fn is_favorite(&self, address: &str) -> bool {
         self.favorites.iter().any(|f| f.address == address)
+    }
+}
+
+/// Couleurs d'accent proposées (les mêmes que LaunchMe).
+pub const ACCENTS: [&str; 6] = [
+    "#a78bfa", "#60a5fa", "#4ade80", "#fbbf24", "#f472b6", "#f87171",
+];
+/// Indice d'accent qui désigne la couleur libre.
+pub const ACCENT_CUSTOM: u8 = ACCENTS.len() as u8;
+
+/// Lit « #rrggbb » : (rouge, vert, bleu).
+pub fn parse_hex(s: &str) -> Option<(u8, u8, u8)> {
+    let s = s.trim().trim_start_matches('#');
+    if s.len() != 6 || !s.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let v = u32::from_str_radix(s, 16).ok()?;
+    Some(((v >> 16) as u8, (v >> 8) as u8, v as u8))
+}
+
+impl Config {
+    /// Couleur d'accent affichée (proposée ou libre), en « #rrggbb ».
+    pub fn accent_hex(&self) -> &str {
+        ACCENTS
+            .get(usize::from(self.accent))
+            .copied()
+            .or(self.accent_custom.as_deref())
+            .unwrap_or(ACCENTS[0])
     }
 }
 
@@ -199,6 +240,30 @@ mod tests {
         std::fs::write(&p, "{pas du json").unwrap();
         assert_eq!(Config::load(&p), Config::default());
         assert!(dir.path().join("config.json.illisible").exists());
+    }
+
+    #[test]
+    fn couleur_libre_et_theme() {
+        let c = Config {
+            accent: ACCENT_CUSTOM,
+            accent_custom: Some("#12AbEf".into()),
+            theme: 9,
+            ..Default::default()
+        }
+        .sanitized();
+        assert_eq!(c.accent_hex(), "#12AbEf");
+        assert_eq!(c.theme, 2);
+        assert_eq!(parse_hex("#12abef"), Some((0x12, 0xab, 0xef)));
+        assert_eq!(parse_hex("12abeg"), None);
+        // Couleur libre illisible : retour à la première couleur proposée.
+        let bad = Config {
+            accent: ACCENT_CUSTOM,
+            accent_custom: Some("rouge".into()),
+            ..Default::default()
+        }
+        .sanitized();
+        assert_eq!(bad.accent, 0);
+        assert_eq!(bad.accent_hex(), ACCENTS[0]);
     }
 
     #[test]

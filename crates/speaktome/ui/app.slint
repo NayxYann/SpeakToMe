@@ -6,11 +6,13 @@ import "../../../assets/fonts/JetBrainsMono-Bold.ttf";
 import "../../../assets/fonts/JetBrainsMono-ExtraBold.ttf";
 
 import { Theme } from "theme.slint";
+import { Palette } from "std-widgets.slint";
+import { ColorUtil } from "colorpicker.slint";
 import { Panel, Btn, NavItem, Key, IconButton, Toggle, Choice, Slider, Select, Meter, Field } from "widgets.slint";
 import { Icons, Icon } from "icons.slint";
 import { SettingsDialog, SettingsView } from "settings.slint";
 
-export { Theme, SettingsView }
+export { Theme, SettingsView, ColorUtil }
 
 // Un ordinateur de la barre de gauche.
 export struct PeerView {
@@ -55,7 +57,7 @@ component PeerRow inherits Rectangle {
             height: 8px;
             y: (parent.height - self.height) / 2;
             border-radius: 4px;
-            background: root.connected ? Theme.ok : root.peer.invite ? Theme.accent : root.peer.present ? #5a5a66 : transparent;
+            background: root.connected ? Theme.ok : root.peer.invite ? Theme.accent : root.peer.present ? Theme.text-faint : transparent;
             border-width: root.peer.present || root.peer.invite || root.connected ? 0 : 1px;
             border-color: Theme.text-faint;
             opacity: root.peer.invite && !root.connected ? 0.45 + 0.55 * abs(sin(animation-tick() / 1s * 180deg)) : 1;
@@ -97,50 +99,55 @@ component SideTitle inherits HorizontalLayout {
     Text { text: root.count; color: Theme.text-faint; font-size: 11px; vertical-alignment: center; }
 }
 
-// Une colonne du panneau « son » : titre, liste déroulante, vumètre.
-component DeviceColumn inherits VerticalLayout {
-    min-width: 200px;
-    in property <string> title;
+// Titre d'une colonne du panneau « son » (« MICRO », « SORTIE »).
+component SoundTitle inherits HorizontalLayout {
+    in property <string> text;
     in property <image> icon;
-    in property <[string]> options;
-    in property <int> selected;
-    in property <float> level;
-    in property <bool> muted;
-    callback chosen(int);
     spacing: 8px;
-    HorizontalLayout {
-        spacing: 8px;
-        Icon { source: root.icon; size: 15px; color: Theme.accent; y: (parent.height - self.height) / 2; }
-        Text { text: root.title; color: Theme.text; font-size: 12px; font-weight: 700; letter-spacing: 1px; vertical-alignment: center; }
-    }
-    Select {
-        options: root.options;
-        selected: root.selected;
-        placeholder: @tr("par défaut");
-        chosen(i) => { root.chosen(i); }
-    }
-    Meter { level: root.level; muted: root.muted; }
+    height: 24px;
+    Icon { source: root.icon; size: 15px; color: Theme.accent; y: (parent.height - self.height) / 2; }
+    Text { text: root.text; color: Theme.text; font-size: 12px; font-weight: 700; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 1; }
     @children
 }
 
-// Ligne « intitulé … contrôle » dans le panneau « son ».
+// Intitulé à gauche, valeur ou contrôle à droite, sur une ligne.
 component SoundLine inherits HorizontalLayout {
     in property <string> label;
     in property <string> value;
     spacing: 8px;
-    height: 30px;
-    Text { text: root.label; color: Theme.text-soft; font-size: 11px; vertical-alignment: center; width: 70px; overflow: elide; }
+    height: 26px;
+    Text { text: root.label; color: Theme.text-soft; font-size: 12px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+    if root.value != "": Text { text: root.value; color: Theme.text-muted; font-size: 12px; vertical-alignment: center; horizontal-alignment: right; min-width: 48px; }
     @children
-    if root.value != "": Text { text: root.value; color: Theme.text-muted; font-size: 11px; vertical-alignment: center; horizontal-alignment: right; width: 40px; }
+}
+
+// Vignette à gauche du panneau « connexion » (comme la jaquette de la zone
+// « sélection » de LaunchMe) : l'état en un coup d'œil.
+component StateTile inherits Rectangle {
+    in property <image> icon;
+    in property <color> tint: Theme.accent;
+    in property <bool> pulse;
+    width: 112px;
+    height: 112px;
+    border-radius: Theme.radius;
+    background: root.tint.with-alpha(Theme.dark ? 0.12 : 0.10);
+    border-width: 1px;
+    border-color: root.tint.with-alpha(0.35);
+    Icon {
+        source: root.icon;
+        size: 44px;
+        color: root.tint;
+        opacity: root.pulse && !Theme.reduce-motion ? 0.45 + 0.55 * abs(sin(animation-tick() / 1s * 120deg)) : 1;
+    }
 }
 
 export component AppWindow inherits Window {
     title: "SpeakToMe";
     icon: @image-url("../../../assets/icons/speaktome.png");
-    preferred-width: 820px;
-    preferred-height: 580px;
-    min-width: 740px;
-    min-height: 520px;
+    preferred-width: 900px;
+    preferred-height: 640px;
+    min-width: 820px;
+    min-height: 600px;
     background: Theme.bg;
     default-font-family: Theme.font;
     default-font-size: 13px;
@@ -188,6 +195,13 @@ export component AppWindow inherits Window {
     callback noise-toggled(bool);
     callback strength-changed(float);
     in property <bool> devices-loading;
+    callback boost-toggled(bool);
+
+    // ---- thème (comme LaunchMe) : 0 système, 1 clair, 2 sombre ----
+    in property <int> theme-mode;
+    out property <bool> effective-dark: root.theme-mode == 2 || (root.theme-mode == 0 && Palette.color-scheme != ColorScheme.light);
+    changed effective-dark => { Theme.dark = self.effective-dark; }
+    init => { Theme.dark = self.effective-dark; }
 
     // ---- ce PC ----
     in-out property <string> my-name;
@@ -207,6 +221,7 @@ export component AppWindow inherits Window {
     in property <SettingsView> settings;
     callback open-settings();
     callback setting-changed(string, int);
+    callback accent-custom(color);
     callback check-updates();
     callback open-link(string);
     callback open-log();
@@ -228,7 +243,7 @@ export component AppWindow inherits Window {
             }
             if (e.modifiers.control && (e.text == "m" || e.text == "M")) { root.toggle-mute(); return accept; }
             if (e.modifiers.control && (e.text == "d" || e.text == "D")) { root.disconnect(); return accept; }
-            if (e.modifiers.control && e.text == ",") { root.open-settings(); return accept; }
+            if (e.modifiers.control && e.text == ",") { root.settings-section = 0; root.open-settings(); return accept; }
             if (e.text == Key.Return && root.phase == 0 && root.selected-address != "") { root.connect(root.selected-address); return accept; }
             reject
         }
@@ -344,8 +359,12 @@ export component AppWindow inherits Window {
                             y: (parent.height - self.height) / 2;
                             clicked => { root.toggle-mute(); }
                         }
-                        IconButton { icon: Icons.settings; y: (parent.height - self.height) / 2; clicked => { root.open-settings(); } }
-                        IconButton { icon: Icons.power; active: root.menu-open; y: (parent.height - self.height) / 2; clicked => { root.menu-open = !root.menu-open; } }
+                        IconButton {
+                            icon: Icons.menu;
+                            active: root.menu-open;
+                            y: (parent.height - self.height) / 2;
+                            clicked => { root.menu-open = !root.menu-open; }
+                        }
                     }
                 }
 
@@ -389,7 +408,7 @@ export component AppWindow inherits Window {
                             height: 32px;
                             y: (parent.height - self.height) / 2;
                             border-radius: Theme.small-radius;
-                            background: inst.has-hover ? #0a0a0c : #16161b;
+                            background: inst.has-hover ? Theme.bg : Theme.field;
                             inst-t := Text { text: @tr("installer et redémarrer"); color: Theme.accent; font-weight: 800; vertical-alignment: center; horizontal-alignment: center; }
                             inst := TouchArea { mouse-cursor: pointer; clicked => { root.install-update(); } }
                         }
@@ -401,11 +420,6 @@ export component AppWindow inherits Window {
                     label: root.phase == 2 ? @tr("conversation") : @tr("connexion");
                     vertical-stretch: 1;
                     min-height: 200px;
-                    // Halo discret pendant une conversation.
-                    if root.phase == 2: Rectangle {
-                        border-radius: 5px;
-                        background: @radial-gradient(circle, Theme.accent.with-alpha(0.10) 0%, transparent 70%);
-                    }
 
                     // Rien de choisi.
                     if root.phase == 0 && root.selected-address == "": VerticalLayout {
@@ -424,127 +438,154 @@ export component AppWindow inherits Window {
                     }
 
                     // Un ordinateur choisi, pas encore connecté.
-                    if root.phase == 0 && root.selected-address != "": VerticalLayout {
-                        padding: 18px;
-                        spacing: 10px;
-                        alignment: end;
-                        Text {
-                            text: root.selected-peer.invite
-                                ? @tr("{} · connecté à toi, en attente", root.selected-peer.address)
-                                : root.selected-peer.address + (root.selected-peer.present ? (root.selected-peer.busy ? @tr(" · en conversation") : @tr(" · présent sur le réseau")) : @tr(" · pas vu sur le réseau"));
-                            color: root.selected-peer.invite ? Theme.accent : Theme.text-soft;
-                            font-size: 12px;
-                            letter-spacing: 1px;
+                    if root.phase == 0 && root.selected-address != "": HorizontalLayout {
+                        padding: 20px;
+                        spacing: 22px;
+                        StateTile {
+                            icon: root.selected-peer.invite ? Icons.phone-in : Icons.monitor;
+                            tint: root.selected-peer.invite ? Theme.accent : Theme.text-muted;
+                            pulse: root.selected-peer.invite;
+                            y: (parent.height - self.height) / 2;
                         }
-                        Text { text: root.selected-peer.name; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
-                        if root.selected-peer.invite: Text {
-                            text: @tr("{} s’est connecté à toi. Rejoins-le : la voix passe aussitôt dans les deux sens.", root.selected-peer.name);
-                            color: Theme.text-soft;
-                            wrap: word-wrap;
-                        }
-                        HorizontalLayout {
+                        VerticalLayout {
+                            alignment: center;
                             spacing: 10px;
-                            alignment: start;
-                            Btn {
-                                text: root.selected-peer.invite ? @tr("rejoindre") : @tr("se connecter");
-                                icon: root.selected-peer.invite ? Icons.phone-in : Icons.phone;
-                                has-icon: true;
-                                primary: true;
-                                height: 38px;
-                                font-size: 13px;
-                                clicked => { root.connect(root.selected-address); }
+                            horizontal-stretch: 1;
+                            Text {
+                                text: root.selected-peer.invite
+                                    ? @tr("{} · connecté à toi, en attente", root.selected-peer.address)
+                                    : root.selected-peer.address + (root.selected-peer.present ? (root.selected-peer.busy ? @tr(" · en conversation") : @tr(" · présent sur le réseau")) : @tr(" · pas vu sur le réseau"));
+                                color: root.selected-peer.invite ? Theme.accent : Theme.text-soft;
+                                font-size: 12px;
+                                letter-spacing: 1px;
                             }
-                            Btn {
-                                text: root.selected-peer.favorite ? @tr("retirer des favoris") : @tr("ajouter aux favoris");
-                                icon: root.selected-peer.favorite ? Icons.trash : Icons.star;
-                                has-icon: true;
-                                height: 38px;
-                                clicked => { root.toggle-favorite(root.selected-address); }
+                            Text { text: root.selected-peer.name; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
+                            if root.selected-peer.invite: Text {
+                                text: @tr("{} s’est connecté à toi. Rejoins-le : la voix passe aussitôt dans les deux sens.", root.selected-peer.name);
+                                color: Theme.text-soft;
+                                wrap: word-wrap;
                             }
-                            Key { text: @tr("Entrée"); y: (parent.height - self.height) / 2; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: start;
+                                Btn {
+                                    text: root.selected-peer.invite ? @tr("rejoindre") : @tr("se connecter");
+                                    icon: root.selected-peer.invite ? Icons.phone-in : Icons.phone;
+                                    has-icon: true;
+                                    primary: true;
+                                    height: 38px;
+                                    font-size: 13px;
+                                    clicked => { root.connect(root.selected-address); }
+                                }
+                                Btn {
+                                    text: root.selected-peer.favorite ? @tr("retirer des favoris") : @tr("ajouter aux favoris");
+                                    icon: root.selected-peer.favorite ? Icons.trash : Icons.star;
+                                    has-icon: true;
+                                    height: 38px;
+                                    clicked => { root.toggle-favorite(root.selected-address); }
+                                }
+                                Key { text: @tr("Entrée"); y: (parent.height - self.height) / 2; }
+                            }
                         }
                     }
 
                     // Connecté de notre côté, en attente de l'autre.
-                    if root.phase == 1: VerticalLayout {
-                        padding: 18px;
-                        spacing: 10px;
-                        alignment: end;
-                        HorizontalLayout {
+                    if root.phase == 1: HorizontalLayout {
+                        padding: 20px;
+                        spacing: 22px;
+                        StateTile {
+                            icon: Icons.phone-call;
+                            tint: Theme.accent;
+                            pulse: true;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        VerticalLayout {
+                            alignment: center;
                             spacing: 10px;
-                            alignment: start;
-                            Rectangle {
-                                width: 8px;
-                                height: 8px;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: 4px;
-                                background: Theme.accent;
-                                opacity: Theme.reduce-motion ? 1 : 0.3 + 0.7 * abs(sin(animation-tick() / 1s * 120deg));
+                            horizontal-stretch: 1;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: start;
+                                Rectangle {
+                                    width: 8px;
+                                    height: 8px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 4px;
+                                    background: Theme.accent;
+                                    opacity: Theme.reduce-motion ? 1 : 0.3 + 0.7 * abs(sin(animation-tick() / 1s * 120deg));
+                                }
+                                Text { text: @tr("connecté · en attente de l’autre ordinateur"); color: Theme.accent; font-size: 12px; letter-spacing: 1px; }
                             }
-                            Text { text: @tr("connecté · en attente de l’autre ordinateur"); color: Theme.accent; font-size: 12px; letter-spacing: 1px; }
-                        }
-                        Text { text: root.call-name; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
-                        Text {
-                            text: @tr("La voix passera dès que {} se connectera aussi : un clic sur « rejoindre » de son côté, ou tout seul s’il se connecte aux favoris au démarrage.", root.call-name);
-                            color: Theme.text-soft;
-                            wrap: word-wrap;
-                        }
-                        HorizontalLayout {
-                            spacing: 10px;
-                            alignment: start;
-                            Btn { text: @tr("se déconnecter"); icon: Icons.phone-off; has-icon: true; height: 38px; clicked => { root.disconnect(); } }
-                            Key { text: "ctrl d"; y: (parent.height - self.height) / 2; }
+                            Text { text: root.call-name; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
+                            Text {
+                                text: @tr("La voix passera dès que {} se connectera aussi : un clic sur « rejoindre » de son côté, ou tout seul s’il se connecte aux favoris au démarrage.", root.call-name);
+                                color: Theme.text-soft;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: start;
+                                Btn { text: @tr("se déconnecter"); icon: Icons.phone-off; has-icon: true; height: 38px; clicked => { root.disconnect(); } }
+                            }
                         }
                     }
 
                     // En conversation.
-                    if root.phase == 2: VerticalLayout {
-                        padding: 18px;
-                        spacing: 10px;
-                        alignment: end;
-                        HorizontalLayout {
+                    if root.phase == 2: HorizontalLayout {
+                        padding: 20px;
+                        spacing: 22px;
+                        StateTile {
+                            icon: Icons.wave;
+                            tint: Theme.ok;
+                            pulse: false;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        VerticalLayout {
+                            alignment: center;
                             spacing: 10px;
-                            alignment: start;
-                            Rectangle { width: 8px; height: 8px; y: (parent.height - self.height) / 2; border-radius: 4px; background: Theme.ok; }
-                            Text { text: @tr("en conversation · {}", root.call-duration); color: Theme.ok; font-size: 12px; letter-spacing: 1px; }
-                            Text { text: root.call-address; color: Theme.text-muted; font-size: 12px; }
-                        }
-                        Text { text: root.call-name; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
-                        HorizontalLayout {
-                            spacing: 24px;
-                            alignment: start;
+                            horizontal-stretch: 1;
                             HorizontalLayout {
-                                spacing: 8px;
-                                Icon { source: Icons.shield; size: 15px; color: Theme.ok; y: (parent.height - self.height) / 2; }
-                                Text { text: @tr("chiffré · code"); color: Theme.text-soft; vertical-alignment: center; }
-                                Text { text: root.call-code; color: Theme.text; font-weight: 800; font-size: 15px; letter-spacing: 2px; vertical-alignment: center; }
+                                spacing: 10px;
+                                alignment: start;
+                                Rectangle { width: 8px; height: 8px; y: (parent.height - self.height) / 2; border-radius: 4px; background: Theme.ok; }
+                                Text { text: @tr("en conversation · {}", root.call-duration); color: Theme.ok; font-size: 12px; letter-spacing: 1px; }
+                                Text { text: root.call-address; color: Theme.text-muted; font-size: 12px; }
+                            }
+                            Text { text: root.call-name; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
+                            HorizontalLayout {
+                                spacing: 24px;
+                                alignment: start;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Icon { source: Icons.shield; size: 15px; color: Theme.ok; y: (parent.height - self.height) / 2; }
+                                    Text { text: @tr("chiffré · code"); color: Theme.text-soft; vertical-alignment: center; }
+                                    Text { text: root.call-code; color: Theme.text; font-weight: 800; font-size: 15px; letter-spacing: 2px; vertical-alignment: center; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Icon { source: Icons.activity; size: 15px; color: Theme.text-muted; y: (parent.height - self.height) / 2; }
+                                    Text { text: @tr("latence {}", root.latency); color: Theme.text-soft; vertical-alignment: center; }
+                                }
+                            }
+                            Text {
+                                text: @tr("Le même code s’affiche sur l’autre écran : s’il est différent, quelqu’un s’est glissé entre vous.");
+                                color: Theme.text-faint;
+                                font-size: 11px;
+                                wrap: word-wrap;
                             }
                             HorizontalLayout {
-                                spacing: 8px;
-                                Icon { source: Icons.activity; size: 15px; color: Theme.text-muted; y: (parent.height - self.height) / 2; }
-                                Text { text: @tr("latence {}", root.latency); color: Theme.text-soft; vertical-alignment: center; }
+                                spacing: 10px;
+                                alignment: start;
+                                Btn {
+                                    text: root.muted ? @tr("micro coupé") : @tr("couper le micro");
+                                    icon: root.muted ? Icons.mic-off : Icons.mic;
+                                    has-icon: true;
+                                    primary: root.muted;
+                                    height: 38px;
+                                    clicked => { root.toggle-mute(); }
+                                }
+                                Btn { text: @tr("se déconnecter"); icon: Icons.phone-off; has-icon: true; danger: true; height: 38px; clicked => { root.disconnect(); } }
                             }
-                        }
-                        Text {
-                            text: @tr("Le même code s’affiche sur l’autre écran : s’il est différent, quelqu’un s’est glissé entre vous.");
-                            color: Theme.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-                        HorizontalLayout {
-                            spacing: 10px;
-                            alignment: start;
-                            Btn {
-                                text: root.muted ? @tr("micro coupé") : @tr("couper le micro");
-                                icon: root.muted ? Icons.mic-off : Icons.mic;
-                                has-icon: true;
-                                primary: root.muted;
-                                height: 38px;
-                                clicked => { root.toggle-mute(); }
-                            }
-                            Btn { text: @tr("se déconnecter"); icon: Icons.phone-off; has-icon: true; danger: true; height: 38px; clicked => { root.disconnect(); } }
-                            Key { text: "ctrl m"; y: (parent.height - self.height) / 2; }
-                            Key { text: "ctrl d"; y: (parent.height - self.height) / 2; }
                         }
                     }
                 }
@@ -552,66 +593,91 @@ export component AppWindow inherits Window {
                 // ---- son ----
                 Panel {
                     label: @tr("son");
-                    height: sound.preferred-height + 10px;
+                    height: sound.preferred-height + 6px;
                     sound := HorizontalLayout {
-                        padding: 12px;
+                        padding: 14px;
                         padding-top: 16px;
                         spacing: 16px;
-                        DeviceColumn {
+                        // Colonne micro : choix, niveau, débruitage et ses préréglages.
+                        VerticalLayout {
                             horizontal-stretch: 1;
-                            title: @tr("MICRO");
-                            icon: Icons.mic;
-                            options: root.inputs;
-                            selected: root.input-index;
-                            level: root.mic-level;
-                            muted: root.muted;
-                            chosen(i) => { root.input-chosen(i); }
+                            spacing: 8px;
+                            SoundTitle { text: @tr("MICRO"); icon: Icons.mic; }
+                            Select {
+                                options: root.inputs;
+                                selected: root.input-index;
+                                placeholder: @tr("par défaut");
+                                chosen(i) => { root.input-chosen(i); }
+                            }
+                            Meter { level: root.mic-level; muted: root.muted; }
                             SoundLine {
                                 label: @tr("débruitage");
-                                value: root.noise ? round(root.strength * 100) + " %" : "";
+                                value: root.noise ? round(root.strength * 100) + " %" : @tr("désactivé");
                                 Toggle { on: root.noise; y: (parent.height - self.height) / 2; toggled(v) => { root.noise-toggled(v); } }
-                                Slider {
-                                    horizontal-stretch: 1;
-                                    y: (parent.height - self.height) / 2;
-                                    enabled: root.noise;
-                                    value: root.strength;
-                                    changed(v) => { root.strength-changed(v); }
-                                }
+                            }
+                            Slider {
+                                enabled: root.noise;
+                                value: root.strength;
+                                changed(v) => { root.strength-changed(v); }
+                            }
+                            Choice {
+                                enabled: root.noise;
+                                options: [@tr("faible"), @tr("équilibré"), @tr("fort")];
+                                selected: abs(root.strength - 0.30) < 0.005 ? 0 : abs(root.strength - 0.65) < 0.005 ? 1 : abs(root.strength - 0.90) < 0.005 ? 2 : -1;
+                                chosen(i) => { root.strength-changed(i == 0 ? 0.30 : i == 1 ? 0.65 : 0.90); }
                             }
                         }
                         Rectangle { width: 1px; background: Theme.border; }
-                        DeviceColumn {
+                        // Colonne sortie : choix, niveau, volume et 200 %.
+                        VerticalLayout {
                             horizontal-stretch: 1;
-                            title: @tr("SORTIE");
-                            icon: Icons.headphones;
-                            options: root.outputs;
-                            selected: root.output-index;
-                            level: root.out-level;
-                            chosen(i) => { root.output-chosen(i); }
-                            SoundLine {
-                                label: @tr("volume");
-                                value: round(root.volume * 100) + " %";
-                                Slider {
-                                    horizontal-stretch: 1;
-                                    y: (parent.height - self.height) / 2;
-                                    maximum: root.boost ? 2 : 1;
-                                    mark: root.boost ? 1 : -1;
-                                    value: root.volume;
-                                    changed(v) => { root.volume-changed(v); }
+                            spacing: 8px;
+                            SoundTitle {
+                                text: @tr("SORTIE");
+                                icon: Icons.headphones;
+                                // Relire la liste des micros et des sorties.
+                                Rectangle {
+                                    width: 24px;
+                                    height: 24px;
+                                    border-radius: Theme.small-radius;
+                                    background: rd.has-hover ? Theme.hover : transparent;
+                                    Icon {
+                                        source: Icons.refresh;
+                                        size: 14px;
+                                        color: rd.has-hover ? Theme.text : Theme.text-muted;
+                                        rotation: root.devices-loading && !Theme.reduce-motion ? mod(animation-tick() / 1ms, 800) / 800 * 360deg : 0deg;
+                                    }
+                                    rd := TouchArea { mouse-cursor: pointer; enabled: !root.devices-loading; clicked => { root.refresh-devices(); } }
+                                }
+                                Text {
+                                    text: @tr("actualiser");
+                                    color: Theme.text-muted;
+                                    font-size: 11px;
+                                    vertical-alignment: center;
+                                    TouchArea { mouse-cursor: pointer; enabled: !root.devices-loading; clicked => { root.refresh-devices(); } }
                                 }
                             }
+                            Select {
+                                options: root.outputs;
+                                selected: root.output-index;
+                                placeholder: @tr("par défaut");
+                                chosen(i) => { root.output-chosen(i); }
+                            }
+                            Meter { level: root.out-level; }
                             SoundLine {
-                                label: "";
-                                Btn {
-                                    text: root.devices-loading ? @tr("recherche…") : @tr("actualiser");
-                                    icon: Icons.refresh;
-                                    has-icon: true;
-                                    height: 28px;
-                                    font-size: 11px;
-                                    enabled: !root.devices-loading;
-                                    clicked => { root.refresh-devices(); }
-                                }
-                                Rectangle { horizontal-stretch: 1; }
+                                label: @tr("volume reçu");
+                                value: round(root.volume * 100) + " %";
+                            }
+                            Slider {
+                                maximum: root.boost ? 2 : 1;
+                                mark: root.boost ? 1 : -1;
+                                value: root.volume;
+                                changed(v) => { root.volume-changed(v); }
+                            }
+                            SoundLine {
+                                label: @tr("jusqu’à 200 %");
+                                height: 34px;
+                                Toggle { on: root.boost; y: (parent.height - self.height) / 2; toggled(v) => { root.boost-toggled(v); } }
                             }
                         }
                     }
@@ -622,7 +688,7 @@ export component AppWindow inherits Window {
         // ================= barre d'état =================
         Rectangle {
             height: 28px;
-            background: #0d0d10;
+            background: Theme.deep;
             Rectangle { y: 0; height: 1px; background: Theme.border; }
             HorizontalLayout {
                 Rectangle {
@@ -632,7 +698,7 @@ export component AppWindow inherits Window {
                 }
                 Rectangle {
                     width: min(msg.preferred-width + 28px, 560px);
-                    background: #17171c;
+                    background: Theme.field;
                     msg := Text { text: root.status-message; color: Theme.text-soft; font-size: 12px; overflow: elide; width: min(self.preferred-width, 532px); }
                 }
                 Rectangle { horizontal-stretch: 1; }
@@ -662,16 +728,18 @@ export component AppWindow inherits Window {
         height: menu-layout.preferred-height;
         border-radius: Theme.radius;
         border-width: 1px;
-        border-color: #33333b;
-        background: #121216;
+        border-color: Theme.border-strong;
+        background: Theme.popup;
         drop-shadow-blur: 40px;
         drop-shadow-offset-y: 18px;
         drop-shadow-color: #00000099;
         menu-layout := VerticalLayout {
             padding: 6px;
             spacing: 2px;
-            NavItem { text: @tr("paramètres"); icon: Icons.settings; has-icon: true; icon-color: Theme.accent; count: "ctrl ,"; clicked => { root.menu-open = false; root.open-settings(); } }
+            NavItem { text: @tr("paramètres"); icon: Icons.settings; has-icon: true; icon-color: Theme.accent; count: "ctrl ,"; clicked => { root.menu-open = false; root.settings-section = 0; root.open-settings(); } }
             NavItem { text: @tr("journal de diagnostic"); icon: Icons.file; has-icon: true; clicked => { root.menu-open = false; root.open-log(); } }
+            NavItem { text: @tr("à propos"); icon: Icons.info; has-icon: true; clicked => { root.menu-open = false; root.settings-section = 4; root.open-settings(); } }
+            Rectangle { height: 1px; background: Theme.border; }
             NavItem { text: @tr("quitter SpeakToMe"); icon: Icons.power; has-icon: true; icon-color: Theme.danger; clicked => { root.menu-open = false; root.quit(); } }
         }
     }
@@ -681,6 +749,7 @@ export component AppWindow inherits Window {
         s: root.settings;
         section <=> root.settings-section;
         changed(k, v) => { root.setting-changed(k, v); }
+        accent-custom(c) => { root.accent-custom(c); }
         check-updates => { root.check-updates(); }
         open-link(u) => { root.open-link(u); }
         open-log => { root.open-log(); }

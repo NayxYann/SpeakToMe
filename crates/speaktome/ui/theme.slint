@@ -1,23 +1,35 @@
-// Couleurs et dimensions de SpeakToMe (identiques à LaunchMe) (thème sombre, une couleur d'accent).
+// Couleurs et dimensions de SpeakToMe (reprises de LaunchMe) : thème sombre ou clair, une couleur
+// d'accent. Toutes les couleurs de l'interface passent par ici.
 
 export global Theme {
-    in-out property <color> accent: #a78bfa;
+    // Accent choisi (Rust). En thème clair, il est assombri pour rester lisible.
+    in-out property <color> accent-base: #a78bfa;
+    out property <color> accent: root.dark ? root.accent-base : root.accent-base.darker(0.35);
     // Réduire les animations (paramètres › apparence).
     in-out property <bool> reduce-motion: false;
-    out property <color> on-accent: #0a0a0c;
-    out property <color> bg: #0a0a0c;
-    out property <color> panel: #0f0f12;
-    out property <color> field: #16161b;
-    out property <color> hover: #18181d;
-    out property <color> selected: #1c1a26;
-    out property <color> border: #26262d;
-    out property <color> border-strong: #3a3a44;
-    out property <color> text: #e6e6ea;
-    out property <color> text-soft: #b9b9c3;
-    out property <color> text-muted: #8b8b96;
-    out property <color> text-faint: #5c5c66;
-    out property <color> ok: #4ade80;
-    out property <color> danger: #fca5a5;
+    // Thème sombre (sinon clair) : choisi par Rust (système, clair ou sombre).
+    in-out property <bool> dark: true;
+
+    out property <color> on-accent: root.dark ? #0a0a0c : #ffffff;
+    out property <color> bg: root.dark ? #0a0a0c : #f3f3f6;
+    out property <color> panel: root.dark ? #0f0f12 : #ffffff;
+    // Menus et fenêtres flottantes.
+    out property <color> popup: root.dark ? #121216 : #ffffff;
+    // Barre d'état, fond des listes.
+    out property <color> deep: root.dark ? #0d0d10 : #ebebf0;
+    out property <color> field: root.dark ? #16161b : #ececf1;
+    out property <color> hover: root.dark ? #18181d : #e6e6ec;
+    out property <color> selected: root.accent.with-alpha(root.dark ? 0.13 : 0.14);
+    out property <color> border: root.dark ? #26262d : #dcdce3;
+    out property <color> border-strong: root.dark ? #3a3a44 : #c3c3cc;
+    out property <color> text: root.dark ? #e6e6ea : #18181b;
+    out property <color> text-soft: root.dark ? #b9b9c3 : #3f3f46;
+    out property <color> text-muted: root.dark ? #8b8b96 : #66666f;
+    out property <color> text-faint: root.dark ? #5c5c66 : #9d9da6;
+    out property <color> ok: root.dark ? #4ade80 : #15803d;
+    out property <color> danger: root.dark ? #fca5a5 : #dc2626;
+    // Étoile des favoris.
+    out property <color> star: root.dark ? #fde047 : #d4a106;
     out property <length> radius: 6px;
     out property <length> small-radius: 4px;
     out property <string> font: "JetBrains Mono";

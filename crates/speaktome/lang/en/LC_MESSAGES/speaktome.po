@@ -274,8 +274,6 @@ msgstr "quit SpeakToMe"
 msgid "raccourcis"
 msgstr "shortcuts"
 
-msgid "recherche…"
-msgstr "searching…"
 
 msgid "rejoindre"
 msgstr "join"
@@ -310,8 +308,6 @@ msgstr "sound"
 msgid "veut te parler · rejoindre"
 msgstr "wants to talk · join"
 
-msgid "volume"
-msgstr "volume"
 
 msgid "vérifier maintenant"
 msgstr "check now"
@@ -342,3 +338,42 @@ msgstr "about"
 
 msgid "Micro stéréo : SpeakToMe garde son canal le plus fort au lieu de mélanger les deux, ce qui supprime l’écho et la voix métallique. Tu entends l’autre dans les deux oreilles."
 msgstr "Stereo microphone: SpeakToMe keeps its strongest channel instead of mixing both, which removes the echo and the metallic voice. You hear the other person in both ears."
+
+msgid "Thème"
+msgstr "Theme"
+
+msgid "Une couleur proposée, ou la tienne (pastille arc-en-ciel)."
+msgstr "A suggested color, or your own (rainbow swatch)."
+
+msgid "clair"
+msgstr "light"
+
+msgid "désactivé"
+msgstr "off"
+
+msgid "faible"
+msgstr "low"
+
+msgid "fort"
+msgstr "strong"
+
+msgid "jusqu’à 200 %"
+msgstr "up to 200 %"
+
+msgid "ok"
+msgstr "ok"
+
+msgid "sombre"
+msgstr "dark"
+
+msgid "système"
+msgstr "system"
+
+msgid "volume reçu"
+msgstr "received volume"
+
+msgid "« système » suit le réglage clair / sombre de Windows ou du bureau Linux."
+msgstr "« system » follows the light / dark setting of Windows or the Linux desktop."
+
+msgid "équilibré"
+msgstr "balanced"
