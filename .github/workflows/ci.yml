@@ -53,7 +53,7 @@ jobs:
       - name: Démarrage (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y --no-install-recommends xvfb
+          sudo apt-get install -y --no-install-recommends xvfb libxkbcommon-x11-0
           export HOME="$RUNNER_TEMP/profil" XDG_DATA_HOME="$RUNNER_TEMP/profil/data"
           mkdir -p "$HOME"
           set +e

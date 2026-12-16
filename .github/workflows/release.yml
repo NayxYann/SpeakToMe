@@ -86,7 +86,7 @@ jobs:
         with:
           toolchain: stable
       - name: Dépendances
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig1-dev libxkbcommon-dev libwayland-dev libasound2-dev libfuse2 file
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libasound2-dev libfuse2 file
       - run: cargo build --release --locked -p speaktome
       - name: Construction de l'AppImage
         env:
@@ -104,6 +104,8 @@ jobs:
             -e target/release/speaktome \
             -d packaging/linux/speaktome.desktop \
             -i packaging/linux/speaktome.png \
+            --library /usr/lib/x86_64-linux-gnu/libxkbcommon.so.0 \
+            --library /usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0 \
             --output appimage
           ls -la dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
