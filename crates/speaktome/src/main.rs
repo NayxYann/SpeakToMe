@@ -29,8 +29,13 @@ pub use i18n::tr;
 
 slint::include_modules!();
 
-/// Couleurs d'accent proposées (les mêmes que LaunchMe).
-const ACCENTS: [u32; 6] = [0xa78bfa, 0x60a5fa, 0x4ade80, 0xfbbf24, 0xf472b6, 0xf87171];
+fn hex_color(hex: &str) -> Option<Color> {
+    config::parse_hex(hex).map(|(r, g, b)| Color::from_rgb_u8(r, g, b))
+}
+
+fn color_hex(c: Color) -> String {
+    format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue())
+}
 
 /// État partagé côté interface.
 pub struct App {
@@ -471,13 +476,13 @@ fn apply_sound(ui: &AppWindow, app: &App) {
 
 fn apply_settings(ui: &AppWindow, app: &App) {
     let c = &app.config;
-    let accent = ACCENTS[usize::from(c.accent).min(ACCENTS.len() - 1)];
     let theme = ui.global::<Theme>();
-    theme.set_accent(Color::from_rgb_u8(
-        (accent >> 16) as u8,
-        (accent >> 8) as u8,
-        accent as u8,
-    ));
+    if let Some(color) = hex_color(c.accent_hex()) {
+        theme.set_accent_base(color);
+    }
+    // Le thème effectif (système, clair ou sombre) est calculé par la fenêtre.
+    ui.set_theme_mode(i32::from(c.theme));
+    theme.set_dark(ui.get_effective_dark());
     theme.set_reduce_motion(c.reduce_motion);
     let pre = c.update_prerelease.unwrap_or(!semver_is_release(VERSION));
     ui.set_settings(SettingsView {
@@ -500,6 +505,7 @@ fn apply_settings(ui: &AppWindow, app: &App) {
         autoconnect: c.autoconnect,
         boost: c.allow_boost,
         accent: i32::from(c.accent),
+        theme: i32::from(c.theme),
         reduce_motion: c.reduce_motion,
         version: VERSION.into(),
         data_dir: paths::data_dir().display().to_string().into(),
@@ -816,6 +822,12 @@ fn wire_callbacks(ui: &AppWindow, app: &Rc<RefCell<App>>) {
         }
     }
     ui.on_refresh_devices(load_devices);
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_boost_toggled(move |on| {
+            change_setting(&ui_weak.unwrap(), &app, "boost", i32::from(on))
+        });
+    }
 
     // ---- paramètres ----
     {
@@ -832,6 +844,25 @@ fn wire_callbacks(ui: &AppWindow, app: &Rc<RefCell<App>>) {
             let ui = ui_weak.unwrap();
             change_setting(&ui, &app, &key, value);
         });
+    }
+    {
+        // Couleur d'accent libre : appliquée et enregistrée à chaque changement.
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_accent_custom(move |c| {
+            let ui = ui_weak.unwrap();
+            {
+                let mut a = app.borrow_mut();
+                a.config.accent = config::ACCENT_CUSTOM;
+                a.config.accent_custom = Some(color_hex(c));
+            }
+            schedule_save();
+            apply_settings(&ui, &app.borrow());
+        });
+    }
+    {
+        let util = ui.global::<ColorUtil>();
+        util.on_to_hex(|c| color_hex(c).into());
+        util.on_parse(|s| hex_color(&s).unwrap_or(Color::from_argb_u8(0, 0, 0, 0)));
     }
     {
         let (ui_weak, app) = (ui.as_weak(), app.clone());
@@ -898,7 +929,11 @@ fn change_setting(ui: &AppWindow, app: &Rc<RefCell<App>>, key: &str, value: i32)
                     Controls::set_f32(&a.shared.controls.volume, 1.0);
                 }
             }
-            "accent" => c.accent = value.clamp(0, ACCENTS.len() as i32 - 1) as u8,
+            "accent" => {
+                c.accent = value.clamp(0, i32::from(config::ACCENT_CUSTOM) - 1) as u8;
+                c.accent_custom = None;
+            }
+            "theme" => c.theme = value.clamp(0, 2) as u8,
             "reduce-motion" => c.reduce_motion = on,
             _ => log::warn!("réglage inconnu : {key}"),
         }
@@ -1082,7 +1117,7 @@ fn demo_fill(ui: &AppWindow, app: &Rc<RefCell<App>>, args: &[String]) {
     a.config.input = "demo:mic".into();
     a.config.output = "demo:out".into();
     ui.set_my_name("Atelier".into());
-    if args.iter().any(|x| x == "--demo=talking") {
+    if args.iter().any(|x| x.contains("talking")) {
         a.call = CallView {
             phase: Phase::Talking,
             name: "Bureau".into(),
@@ -1095,7 +1130,7 @@ fn demo_fill(ui: &AppWindow, app: &Rc<RefCell<App>>, args: &[String]) {
         Controls::set_f32(&a.shared.controls.mic_level, 0.35);
         Controls::set_f32(&a.shared.controls.out_level, 0.2);
         ui.set_selected_address("192.168.1.20".into());
-    } else if args.iter().any(|x| x == "--demo=waiting") {
+    } else if args.iter().any(|x| x.contains("waiting")) {
         a.call = CallView {
             phase: Phase::Waiting,
             name: "Bureau".into(),
@@ -1106,10 +1141,21 @@ fn demo_fill(ui: &AppWindow, app: &Rc<RefCell<App>>, args: &[String]) {
     } else {
         ui.set_selected_address("192.168.1.31".into());
     }
+    // « --demo=…-light » / « -dark » : thème forcé pour les captures.
+    if args.iter().any(|x| x.contains("light")) {
+        a.config.theme = 1;
+    } else if args.iter().any(|x| x.contains("dark")) {
+        a.config.theme = 2;
+    }
     drop(a);
+    apply_settings(ui, &app.borrow());
     apply_sound(ui, &app.borrow());
-    if args.iter().any(|x| x == "--demo=settings") {
+    if args.iter().any(|x| x.contains("settings")) {
         ui.set_settings_open(true);
-        ui.set_settings_section(1);
+        ui.set_settings_section(if args.iter().any(|x| x.contains("appearance")) {
+            2
+        } else {
+            1
+        });
     }
 }

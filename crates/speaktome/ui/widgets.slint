@@ -218,7 +218,7 @@ export component Key inherits Rectangle {
     height: 18px;
     width: t.preferred-width + 10px;
     border-width: 1px;
-    border-color: #33333b;
+    border-color: Theme.border-strong;
     border-radius: 3px;
     t := Text {
         text: root.text;
@@ -402,9 +402,9 @@ export component Select inherits Rectangle {
         height: min(root.options.length * 32px + 10px, 280px);
         Rectangle {
             border-radius: Theme.radius;
-            background: #121216;
+            background: Theme.popup;
             border-width: 1px;
-            border-color: #33333b;
+            border-color: Theme.border-strong;
             drop-shadow-blur: 30px;
             drop-shadow-offset-y: 12px;
             drop-shadow-color: #00000099;
@@ -454,7 +454,7 @@ export component Meter inherits Rectangle {
         x: i * (root.width / root.bars);
         width: root.width / root.bars - 2px;
         border-radius: 1px;
-        background: root.muted ? #2a2a31 : (i / root.bars < root.shown ? (i >= root.bars - 3 ? #fbbf24 : Theme.accent) : #24242b);
+        background: root.muted ? Theme.field : (i / root.bars < root.shown ? (i >= root.bars - 3 ? #f59e0b : Theme.accent) : Theme.border);
     }
 }
 
@@ -482,7 +482,7 @@ export component Row inherits Rectangle {
             }
         }
     }
-    Rectangle { y: parent.height - 1px; height: 1px; background: #1d1d23; }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
 }
 
 export component Heading inherits Text {

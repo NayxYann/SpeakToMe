@@ -7,6 +7,36 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+## [0.2.0-alpha.1] — 2026-12-16 · Clair, sombre et sur mesure
+
+### Ajouté
+
+- **Thème clair**, réglage Paramètres › Apparence › Thème : système, clair ou
+  sombre. « système » suit le réglage de Windows ou du bureau Linux (comme
+  LaunchMe 1.0).
+- **Couleur d'accent libre** : pastille arc-en-ciel, sélecteur de teinte et de
+  luminosité, code hexadécimal.
+- **Préréglages du débruitage** sous le curseur : faible (30 %), équilibré
+  (65 %), fort (90 %).
+- **« jusqu'à 200 % »** directement dans le panneau « sortie ».
+- **Menu ☰** en haut à droite, comme LaunchMe : paramètres, journal de
+  diagnostic, à propos, quitter.
+
+### Modifié
+
+- Fenêtre un peu plus grande à l'ouverture (900 × 640, minimum 820 × 600) et
+  panneau « son » réorganisé : plus rien ne se chevauche.
+- « actualiser » (liste des micros et sorties) est rangé à côté du titre
+  « sortie ».
+- Plus de halo derrière le panneau « conversation ».
+- Toutes les couleurs passent par le thème (mêmes teintes que LaunchMe).
+
+### Corrigé
+
+- La version 0.1.0-alpha.1 plantait au démarrage (vérification des mises à
+  jour) ; elle a été republiée corrigée. Tout plantage est désormais écrit dans
+  le journal, et la CI lance réellement l'application sous Windows et Linux.
+
 ## [0.1.0-alpha.1] — 2026-12-16 · Fondations
 
 Première version de SpeakToMe, successeur de DuoVoice, réécrit entièrement en

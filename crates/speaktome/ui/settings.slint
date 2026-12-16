@@ -3,6 +3,7 @@
 import { Theme } from "theme.slint";
 import { Btn, NavItem, Key, Toggle, Choice, Row, Heading, LinkText } from "widgets.slint";
 import { Icons, Icon } from "icons.slint";
+import { ColorPicker, CustomSwatch } from "colorpicker.slint";
 
 export struct SettingsView {
     autostart: bool,
@@ -16,7 +17,10 @@ export struct SettingsView {
     update-status: string,
     autoconnect: bool,
     boost: bool,
+    // Indice de la couleur proposée, 6 : couleur libre.
     accent: int,
+    // 0 système, 1 clair, 2 sombre.
+    theme: int,
     reduce-motion: bool,
     version: string,
     data-dir: string,
@@ -46,6 +50,12 @@ export component SettingsDialog inherits Rectangle {
     in property <SettingsView> s;
     in-out property <int> section: 0;
     callback changed(string, int);
+    // Couleur d'accent libre (sélecteur de couleur).
+    callback accent-custom(color);
+    property <bool> picker-open;
+    property <length> picker-x;
+    property <length> picker-y;
+    changed section => { root.picker-open = false; }
     callback check-updates();
     callback open-link(string);
     callback open-log();
@@ -84,7 +94,7 @@ export component SettingsDialog inherits Rectangle {
             spacing: 14px;
             // ---- sections ----
             VerticalLayout {
-                width: 170px;
+                width: 200px;
                 spacing: 2px;
                 Text { text: @tr("Paramètres"); font-size: 20px; font-weight: 800; color: Theme.text; }
                 Rectangle { height: 14px; }
@@ -191,7 +201,18 @@ export component SettingsDialog inherits Rectangle {
                     if root.section == 2: VerticalLayout {
                         Heading { text: @tr("APPARENCE"); }
                         Row {
+                            title: @tr("Thème");
+                            hint: @tr("« système » suit le réglage clair / sombre de Windows ou du bureau Linux.");
+                            Choice {
+                                width: 270px;
+                                options: [@tr("système"), @tr("clair"), @tr("sombre")];
+                                selected: root.s.theme;
+                                chosen(i) => { root.changed("theme", i); }
+                            }
+                        }
+                        Row {
                             title: @tr("Couleur d’accent");
+                            hint: @tr("Une couleur proposée, ou la tienne (pastille arc-en-ciel).");
                             HorizontalLayout {
                                 spacing: 8px;
                                 for c[i] in [#a78bfa, #60a5fa, #4ade80, #fbbf24, #f472b6, #f87171]: Rectangle {
@@ -201,7 +222,17 @@ export component SettingsDialog inherits Rectangle {
                                     background: c;
                                     border-width: root.s.accent == i ? 3px : 0;
                                     border-color: Theme.text;
-                                    TouchArea { mouse-cursor: pointer; clicked => { root.changed("accent", i); } }
+                                    TouchArea { mouse-cursor: pointer; clicked => { root.picker-open = false; root.changed("accent", i); } }
+                                }
+                                CustomSwatch {
+                                    size: 26px;
+                                    selected: root.s.accent >= 6;
+                                    value: Theme.accent-base;
+                                    clicked => {
+                                        root.picker-x = self.absolute-position.x - root.absolute-position.x + self.width - 252px;
+                                        root.picker-y = self.absolute-position.y - root.absolute-position.y + self.height + 8px;
+                                        root.picker-open = !root.picker-open;
+                                    }
                                 }
                             }
                         }
@@ -263,5 +294,17 @@ export component SettingsDialog inherits Rectangle {
                 }
             }
         }
+    }
+
+    // Sélecteur de la couleur d'accent libre, au-dessus de tout.
+    if root.picker-open: TouchArea {
+        clicked => { root.picker-open = false; }
+    }
+    if root.picker-open: ColorPicker {
+        x: max(8px, root.picker-x);
+        y: root.picker-y;
+        value: Theme.accent-base;
+        changed(c) => { root.accent-custom(c); }
+        done => { root.picker-open = false; }
     }
 }

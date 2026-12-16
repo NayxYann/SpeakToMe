@@ -23,6 +23,12 @@
 - [x] CI Linux + Windows, audit des dépendances ; release : installeur Windows,
       AppImage, SHA256SUMS, attestations de provenance.
 
+## Publié — v0.2.0-alpha.1 « clair, sombre et sur mesure »
+
+- [x] Thème système / clair / sombre, couleur d'accent libre (comme LaunchMe 1.0).
+- [x] Panneau « son » sans chevauchement, préréglages du débruitage, 200 % visible.
+- [x] Menu ☰ comme LaunchMe ; plantage au démarrage journalisé ; test de démarrage en CI.
+
 ## Ensuite
 
 - [ ] Retours sur du vrai matériel (Windows et Linux, micros stéréo, pare-feu).
