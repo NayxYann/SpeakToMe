@@ -65,6 +65,17 @@ pub fn init() {
     if log::set_logger(logger).is_ok() {
         log::set_max_level(LevelFilter::Info);
     }
+    // Un plantage s'écrit dans le journal : sous Windows, l'application n'a pas
+    // de console, il serait sinon invisible.
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let thread = std::thread::current().name().unwrap_or("?").to_string();
+        log::error!(
+            "PLANTAGE (fil {thread}) : {info}\n{}",
+            std::backtrace::Backtrace::force_capture()
+        );
+        default_hook(info);
+    }));
     log::info!(
         "SpeakToMe {} démarre ({} {})",
         speaktome_core::VERSION,

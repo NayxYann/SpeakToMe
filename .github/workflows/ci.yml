@@ -47,6 +47,34 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --all --locked
+      # Démarrage réel, réglages par défaut (mises à jour comprises) : la
+      # fenêtre doit tenir 10 s sans plantage. Sous Windows, un plantage au
+      # démarrage est sinon totalement muet.
+      - name: Démarrage (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb
+          export HOME="$RUNNER_TEMP/profil" XDG_DATA_HOME="$RUNNER_TEMP/profil/data"
+          mkdir -p "$HOME"
+          set +e
+          xvfb-run -a timeout 10 target/debug/speaktome
+          code=$?
+          set -e
+          log="$XDG_DATA_HOME/speaktome/speaktome.log"
+          cat "$log" || true
+          if grep -q PLANTAGE "$log"; then echo "::error::plantage au démarrage"; exit 1; fi
+          if [ "$code" != 124 ]; then echo "::error::SpeakToMe s'est arrêté au démarrage (code $code)"; exit 1; fi
+      - name: Démarrage (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath target\debug\speaktome.exe -PassThru
+          Start-Sleep -Seconds 10
+          $log = Join-Path $env:APPDATA 'SpeakToMe\speaktome.log'
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.HasExited) { Write-Error "SpeakToMe s'est arrêté au démarrage (code $($p.ExitCode))"; exit 1 }
+          if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'PLANTAGE' -Quiet)) { Write-Error 'plantage au démarrage'; exit 1 }
+          Stop-Process -Id $p.Id -Force
 
   dependances:
     name: Audit des dépendances
