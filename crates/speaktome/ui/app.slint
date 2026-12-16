@@ -121,6 +121,26 @@ component SoundLine inherits HorizontalLayout {
     @children
 }
 
+// Vignette à gauche du panneau « connexion » (comme la jaquette de la zone
+// « sélection » de LaunchMe) : l'état en un coup d'œil.
+component StateTile inherits Rectangle {
+    in property <image> icon;
+    in property <color> tint: Theme.accent;
+    in property <bool> pulse;
+    width: 112px;
+    height: 112px;
+    border-radius: Theme.radius;
+    background: root.tint.with-alpha(Theme.dark ? 0.12 : 0.10);
+    border-width: 1px;
+    border-color: root.tint.with-alpha(0.35);
+    Icon {
+        source: root.icon;
+        size: 44px;
+        color: root.tint;
+        opacity: root.pulse && !Theme.reduce-motion ? 0.45 + 0.55 * abs(sin(animation-tick() / 1s * 120deg)) : 1;
+    }
+}
+
 export component AppWindow inherits Window {
     title: "SpeakToMe";
     icon: @image-url("../../../assets/icons/speaktome.png");
@@ -418,127 +438,154 @@ export component AppWindow inherits Window {
                     }
 
                     // Un ordinateur choisi, pas encore connecté.
-                    if root.phase == 0 && root.selected-address != "": VerticalLayout {
-                        padding: 18px;
-                        spacing: 10px;
-                        alignment: end;
-                        Text {
-                            text: root.selected-peer.invite
-                                ? @tr("{} · connecté à toi, en attente", root.selected-peer.address)
-                                : root.selected-peer.address + (root.selected-peer.present ? (root.selected-peer.busy ? @tr(" · en conversation") : @tr(" · présent sur le réseau")) : @tr(" · pas vu sur le réseau"));
-                            color: root.selected-peer.invite ? Theme.accent : Theme.text-soft;
-                            font-size: 12px;
-                            letter-spacing: 1px;
+                    if root.phase == 0 && root.selected-address != "": HorizontalLayout {
+                        padding: 20px;
+                        spacing: 22px;
+                        StateTile {
+                            icon: root.selected-peer.invite ? Icons.phone-in : Icons.monitor;
+                            tint: root.selected-peer.invite ? Theme.accent : Theme.text-muted;
+                            pulse: root.selected-peer.invite;
+                            y: (parent.height - self.height) / 2;
                         }
-                        Text { text: root.selected-peer.name; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
-                        if root.selected-peer.invite: Text {
-                            text: @tr("{} s’est connecté à toi. Rejoins-le : la voix passe aussitôt dans les deux sens.", root.selected-peer.name);
-                            color: Theme.text-soft;
-                            wrap: word-wrap;
-                        }
-                        HorizontalLayout {
+                        VerticalLayout {
+                            alignment: center;
                             spacing: 10px;
-                            alignment: start;
-                            Btn {
-                                text: root.selected-peer.invite ? @tr("rejoindre") : @tr("se connecter");
-                                icon: root.selected-peer.invite ? Icons.phone-in : Icons.phone;
-                                has-icon: true;
-                                primary: true;
-                                height: 38px;
-                                font-size: 13px;
-                                clicked => { root.connect(root.selected-address); }
+                            horizontal-stretch: 1;
+                            Text {
+                                text: root.selected-peer.invite
+                                    ? @tr("{} · connecté à toi, en attente", root.selected-peer.address)
+                                    : root.selected-peer.address + (root.selected-peer.present ? (root.selected-peer.busy ? @tr(" · en conversation") : @tr(" · présent sur le réseau")) : @tr(" · pas vu sur le réseau"));
+                                color: root.selected-peer.invite ? Theme.accent : Theme.text-soft;
+                                font-size: 12px;
+                                letter-spacing: 1px;
                             }
-                            Btn {
-                                text: root.selected-peer.favorite ? @tr("retirer des favoris") : @tr("ajouter aux favoris");
-                                icon: root.selected-peer.favorite ? Icons.trash : Icons.star;
-                                has-icon: true;
-                                height: 38px;
-                                clicked => { root.toggle-favorite(root.selected-address); }
+                            Text { text: root.selected-peer.name; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
+                            if root.selected-peer.invite: Text {
+                                text: @tr("{} s’est connecté à toi. Rejoins-le : la voix passe aussitôt dans les deux sens.", root.selected-peer.name);
+                                color: Theme.text-soft;
+                                wrap: word-wrap;
                             }
-                            Key { text: @tr("Entrée"); y: (parent.height - self.height) / 2; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: start;
+                                Btn {
+                                    text: root.selected-peer.invite ? @tr("rejoindre") : @tr("se connecter");
+                                    icon: root.selected-peer.invite ? Icons.phone-in : Icons.phone;
+                                    has-icon: true;
+                                    primary: true;
+                                    height: 38px;
+                                    font-size: 13px;
+                                    clicked => { root.connect(root.selected-address); }
+                                }
+                                Btn {
+                                    text: root.selected-peer.favorite ? @tr("retirer des favoris") : @tr("ajouter aux favoris");
+                                    icon: root.selected-peer.favorite ? Icons.trash : Icons.star;
+                                    has-icon: true;
+                                    height: 38px;
+                                    clicked => { root.toggle-favorite(root.selected-address); }
+                                }
+                                Key { text: @tr("Entrée"); y: (parent.height - self.height) / 2; }
+                            }
                         }
                     }
 
                     // Connecté de notre côté, en attente de l'autre.
-                    if root.phase == 1: VerticalLayout {
-                        padding: 18px;
-                        spacing: 10px;
-                        alignment: end;
-                        HorizontalLayout {
+                    if root.phase == 1: HorizontalLayout {
+                        padding: 20px;
+                        spacing: 22px;
+                        StateTile {
+                            icon: Icons.phone-call;
+                            tint: Theme.accent;
+                            pulse: true;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        VerticalLayout {
+                            alignment: center;
                             spacing: 10px;
-                            alignment: start;
-                            Rectangle {
-                                width: 8px;
-                                height: 8px;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: 4px;
-                                background: Theme.accent;
-                                opacity: Theme.reduce-motion ? 1 : 0.3 + 0.7 * abs(sin(animation-tick() / 1s * 120deg));
+                            horizontal-stretch: 1;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: start;
+                                Rectangle {
+                                    width: 8px;
+                                    height: 8px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 4px;
+                                    background: Theme.accent;
+                                    opacity: Theme.reduce-motion ? 1 : 0.3 + 0.7 * abs(sin(animation-tick() / 1s * 120deg));
+                                }
+                                Text { text: @tr("connecté · en attente de l’autre ordinateur"); color: Theme.accent; font-size: 12px; letter-spacing: 1px; }
                             }
-                            Text { text: @tr("connecté · en attente de l’autre ordinateur"); color: Theme.accent; font-size: 12px; letter-spacing: 1px; }
-                        }
-                        Text { text: root.call-name; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
-                        Text {
-                            text: @tr("La voix passera dès que {} se connectera aussi : un clic sur « rejoindre » de son côté, ou tout seul s’il se connecte aux favoris au démarrage.", root.call-name);
-                            color: Theme.text-soft;
-                            wrap: word-wrap;
-                        }
-                        HorizontalLayout {
-                            spacing: 10px;
-                            alignment: start;
-                            Btn { text: @tr("se déconnecter"); icon: Icons.phone-off; has-icon: true; height: 38px; clicked => { root.disconnect(); } }
-                            Key { text: "ctrl d"; y: (parent.height - self.height) / 2; }
+                            Text { text: root.call-name; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
+                            Text {
+                                text: @tr("La voix passera dès que {} se connectera aussi : un clic sur « rejoindre » de son côté, ou tout seul s’il se connecte aux favoris au démarrage.", root.call-name);
+                                color: Theme.text-soft;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: start;
+                                Btn { text: @tr("se déconnecter"); icon: Icons.phone-off; has-icon: true; height: 38px; clicked => { root.disconnect(); } }
+                            }
                         }
                     }
 
                     // En conversation.
-                    if root.phase == 2: VerticalLayout {
-                        padding: 18px;
-                        spacing: 10px;
-                        alignment: end;
-                        HorizontalLayout {
+                    if root.phase == 2: HorizontalLayout {
+                        padding: 20px;
+                        spacing: 22px;
+                        StateTile {
+                            icon: Icons.wave;
+                            tint: Theme.ok;
+                            pulse: false;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        VerticalLayout {
+                            alignment: center;
                             spacing: 10px;
-                            alignment: start;
-                            Rectangle { width: 8px; height: 8px; y: (parent.height - self.height) / 2; border-radius: 4px; background: Theme.ok; }
-                            Text { text: @tr("en conversation · {}", root.call-duration); color: Theme.ok; font-size: 12px; letter-spacing: 1px; }
-                            Text { text: root.call-address; color: Theme.text-muted; font-size: 12px; }
-                        }
-                        Text { text: root.call-name; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
-                        HorizontalLayout {
-                            spacing: 24px;
-                            alignment: start;
+                            horizontal-stretch: 1;
                             HorizontalLayout {
-                                spacing: 8px;
-                                Icon { source: Icons.shield; size: 15px; color: Theme.ok; y: (parent.height - self.height) / 2; }
-                                Text { text: @tr("chiffré · code"); color: Theme.text-soft; vertical-alignment: center; }
-                                Text { text: root.call-code; color: Theme.text; font-weight: 800; font-size: 15px; letter-spacing: 2px; vertical-alignment: center; }
+                                spacing: 10px;
+                                alignment: start;
+                                Rectangle { width: 8px; height: 8px; y: (parent.height - self.height) / 2; border-radius: 4px; background: Theme.ok; }
+                                Text { text: @tr("en conversation · {}", root.call-duration); color: Theme.ok; font-size: 12px; letter-spacing: 1px; }
+                                Text { text: root.call-address; color: Theme.text-muted; font-size: 12px; }
+                            }
+                            Text { text: root.call-name; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
+                            HorizontalLayout {
+                                spacing: 24px;
+                                alignment: start;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Icon { source: Icons.shield; size: 15px; color: Theme.ok; y: (parent.height - self.height) / 2; }
+                                    Text { text: @tr("chiffré · code"); color: Theme.text-soft; vertical-alignment: center; }
+                                    Text { text: root.call-code; color: Theme.text; font-weight: 800; font-size: 15px; letter-spacing: 2px; vertical-alignment: center; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Icon { source: Icons.activity; size: 15px; color: Theme.text-muted; y: (parent.height - self.height) / 2; }
+                                    Text { text: @tr("latence {}", root.latency); color: Theme.text-soft; vertical-alignment: center; }
+                                }
+                            }
+                            Text {
+                                text: @tr("Le même code s’affiche sur l’autre écran : s’il est différent, quelqu’un s’est glissé entre vous.");
+                                color: Theme.text-faint;
+                                font-size: 11px;
+                                wrap: word-wrap;
                             }
                             HorizontalLayout {
-                                spacing: 8px;
-                                Icon { source: Icons.activity; size: 15px; color: Theme.text-muted; y: (parent.height - self.height) / 2; }
-                                Text { text: @tr("latence {}", root.latency); color: Theme.text-soft; vertical-alignment: center; }
+                                spacing: 10px;
+                                alignment: start;
+                                Btn {
+                                    text: root.muted ? @tr("micro coupé") : @tr("couper le micro");
+                                    icon: root.muted ? Icons.mic-off : Icons.mic;
+                                    has-icon: true;
+                                    primary: root.muted;
+                                    height: 38px;
+                                    clicked => { root.toggle-mute(); }
+                                }
+                                Btn { text: @tr("se déconnecter"); icon: Icons.phone-off; has-icon: true; danger: true; height: 38px; clicked => { root.disconnect(); } }
                             }
-                        }
-                        Text {
-                            text: @tr("Le même code s’affiche sur l’autre écran : s’il est différent, quelqu’un s’est glissé entre vous.");
-                            color: Theme.text-faint;
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-                        HorizontalLayout {
-                            spacing: 10px;
-                            alignment: start;
-                            Btn {
-                                text: root.muted ? @tr("micro coupé") : @tr("couper le micro");
-                                icon: root.muted ? Icons.mic-off : Icons.mic;
-                                has-icon: true;
-                                primary: root.muted;
-                                height: 38px;
-                                clicked => { root.toggle-mute(); }
-                            }
-                            Btn { text: @tr("se déconnecter"); icon: Icons.phone-off; has-icon: true; danger: true; height: 38px; clicked => { root.disconnect(); } }
-                            Key { text: "ctrl m"; y: (parent.height - self.height) / 2; }
-                            Key { text: "ctrl d"; y: (parent.height - self.height) / 2; }
                         }
                     }
                 }

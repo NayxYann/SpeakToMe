@@ -29,6 +29,8 @@ GitHub sont tirées de ce fichier.
 - « actualiser » (liste des micros et sorties) est rangé à côté du titre
   « sortie ».
 - Plus de halo derrière le panneau « conversation ».
+- Panneau « connexion » sans grand vide : contenu centré, avec une vignette
+  d'état à gauche (comme la jaquette de LaunchMe).
 - Toutes les couleurs passent par le thème (mêmes teintes que LaunchMe).
 
 ### Corrigé
