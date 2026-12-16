@@ -1,0 +1,35 @@
+[package]
+name = "speaktome"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+description = "Intercom vocal entre deux ordinateurs du réseau local, Windows et Linux."
+build = "build.rs"
+
+[dependencies]
+speaktome-core.workspace = true
+cpal = "0.18"
+if-addrs = "0.15"
+log = "0.4"
+open = "5"
+rtrb = "0.4"
+slint = { version = "1.19", features = ["unstable-winit-030"] }
+socket2 = "0.6"
+sys-locale = "0.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+cpal = { version = "0.18", features = ["pulseaudio"] }
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
+
+[target.'cfg(windows)'.dependencies]
+tray-icon = { version = "0.28", default-features = false }
+winreg = "0.56"
+
+[build-dependencies]
+slint-build = "1.19"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"

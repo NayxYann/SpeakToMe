@@ -1,0 +1,1107 @@
+// SpeakToMe — intercom vocal entre deux ordinateurs du réseau local.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod engine;
+mod i18n;
+mod logger;
+mod net;
+mod system;
+mod tray;
+mod updater;
+
+use std::cell::RefCell;
+use std::net::Ipv4Addr;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+use slint::{Color, ModelRc, SharedString, VecModel};
+use speaktome_core::autoconnect::AutoConnect;
+use speaktome_core::config::{self, Config, Favorite};
+use speaktome_core::discovery::{Peer, parse_lan_address};
+use speaktome_core::{VERSION, paths};
+
+use engine::{Controls, DeviceInfo};
+use net::{CallView, Command, Event, Invite, Notice, Phase, Service, Shared};
+
+pub use i18n::tr;
+
+slint::include_modules!();
+
+/// Couleurs d'accent proposées (les mêmes que LaunchMe).
+const ACCENTS: [u32; 6] = [0xa78bfa, 0x60a5fa, 0x4ade80, 0xfbbf24, 0xf472b6, 0xf87171];
+
+/// État partagé côté interface.
+pub struct App {
+    config: Config,
+    demo: bool,
+    shared: Arc<Shared>,
+    service: Option<Service>,
+    peers: Vec<Peer>,
+    invites: Vec<Invite>,
+    call: CallView,
+    inputs: Vec<DeviceInfo>,
+    outputs: Vec<DeviceInfo>,
+    autoconnect: AutoConnect,
+    /// Résultat de la dernière recherche de mise à jour (paramètres).
+    update_status: String,
+}
+
+impl App {
+    fn send(&self, cmd: Command) {
+        if let Some(s) = &self.service {
+            s.send(cmd);
+        }
+    }
+
+    /// Nom annoncé : celui choisi, sinon le nom de l'ordinateur.
+    fn network_name(&self) -> String {
+        if self.config.name.trim().is_empty() {
+            config::host_name()
+        } else {
+            self.config.name.clone()
+        }
+    }
+
+    /// Nom connu pour une adresse : annonce, favori, sinon l'adresse.
+    fn name_of(&self, address: &str) -> String {
+        self.invites
+            .iter()
+            .find(|i| i.address.to_string() == address)
+            .map(|i| i.name.clone())
+            .or_else(|| {
+                self.peers
+                    .iter()
+                    .find(|p| p.address.to_string() == address)
+                    .map(|p| p.name.clone())
+            })
+            .or_else(|| {
+                self.config
+                    .favorites
+                    .iter()
+                    .find(|f| f.address == address)
+                    .map(|f| f.name.clone())
+            })
+            .unwrap_or_else(|| address.to_string())
+    }
+
+    fn peer_view(&self, address: &str) -> PeerView {
+        let peer = self.peers.iter().find(|p| p.address.to_string() == address);
+        PeerView {
+            name: self.name_of(address).into(),
+            address: address.into(),
+            present: peer.is_some(),
+            busy: peer.is_some_and(|p| p.busy),
+            favorite: self.config.is_favorite(address),
+            invite: self
+                .invites
+                .iter()
+                .any(|i| i.address.to_string() == address),
+        }
+    }
+}
+
+type Shared2 = (Rc<RefCell<App>>, slint::Weak<AppWindow>);
+
+thread_local! {
+    static APP: RefCell<Option<Shared2>> = const { RefCell::new(None) };
+    /// Icône de la zone de notification (absente si le système n'en a pas).
+    static TRAY: RefCell<Option<tray::Handle>> = const { RefCell::new(None) };
+    /// Enregistrement des réglages regroupé (curseurs).
+    static SAVE_TIMER: slint::Timer = slint::Timer::default();
+}
+
+/// Exécute `f` avec la fenêtre et l'état, depuis le fil de l'interface.
+fn with_ui(f: impl FnOnce(&AppWindow, &Rc<RefCell<App>>)) {
+    let shared = APP.with(|a| a.borrow().clone());
+    if let Some((app, ui_weak)) = shared
+        && let Some(ui) = ui_weak.upgrade()
+    {
+        f(&ui, &app);
+    }
+}
+
+/// Texte de la ligne « version » des paramètres (appelé par `updater`).
+pub fn set_update_status(text: String) {
+    with_ui(|ui, app| {
+        app.borrow_mut().update_status = text;
+        apply_settings(ui, &app.borrow());
+    });
+}
+
+/// Enregistre les réglages un peu plus tard (plusieurs changements rapides
+/// n'écrivent qu'une fois).
+fn schedule_save() {
+    SAVE_TIMER.with(|t| {
+        t.start(
+            slint::TimerMode::SingleShot,
+            Duration::from_millis(400),
+            || with_ui(|_, app| save_now(&app.borrow())),
+        );
+    });
+}
+
+fn save_now(app: &App) {
+    if app.demo {
+        return;
+    }
+    if let Err(e) = app.config.save(&paths::config_path()) {
+        log::warn!("enregistrement des réglages impossible : {e}");
+    }
+}
+
+fn main() {
+    logger::init();
+    let args: Vec<String> = std::env::args().collect();
+    let demo = args.iter().any(|a| a.starts_with("--demo"));
+    let autostarted = args.iter().any(|a| a == system::AUTOSTART_ARG);
+
+    // Instance unique : un second lancement montre la fenêtre déjà ouverte.
+    if !demo && system::signal_existing() {
+        log::info!("SpeakToMe est déjà ouvert : fenêtre affichée");
+        return;
+    }
+
+    let config = if demo {
+        Config::default()
+    } else {
+        Config::load(&paths::config_path())
+    };
+    let ui = AppWindow::new().expect("création de la fenêtre");
+    // Les traductions embarquées ne sont disponibles qu'une fois la fenêtre créée.
+    i18n::apply_language(config.language_code());
+    ui.set_version(VERSION.into());
+
+    let controls = Arc::new(Controls::default());
+    controls.muted.store(config.muted, Ordering::Relaxed);
+    Controls::set_f32(&controls.volume, config.volume);
+    controls.noise.store(config.noise, Ordering::Relaxed);
+    Controls::set_f32(&controls.strength, config.noise_strength);
+
+    let autoconnect = AutoConnect::new(config.autoconnect && !demo);
+    let mut app = App {
+        shared: Arc::new(Shared::new(String::new(), controls.clone())),
+        config,
+        demo,
+        service: None,
+        peers: Vec::new(),
+        invites: Vec::new(),
+        call: CallView::default(),
+        inputs: Vec::new(),
+        outputs: Vec::new(),
+        autoconnect,
+        update_status: String::new(),
+    };
+    if let Ok(mut n) = app.shared.name.lock() {
+        *n = app.network_name();
+    }
+    ui.set_my_name(app.config.name.clone().into());
+    if let Some((w, h)) = app.config.window {
+        ui.window()
+            .set_size(slint::LogicalSize::new(w.max(960.0), h.max(640.0)));
+    }
+    if !demo {
+        let (input, output) = (app.config.input.clone(), app.config.output.clone());
+        app.service = Some(Service::start(app.shared.clone(), input, output, |ev| {
+            let _ = slint::invoke_from_event_loop(move || on_event(ev));
+        }));
+    }
+    let app = Rc::new(RefCell::new(app));
+    APP.with(|a| *a.borrow_mut() = Some((app.clone(), ui.as_weak())));
+
+    apply_settings(&ui, &app.borrow());
+    apply_sound(&ui, &app.borrow());
+    if demo {
+        demo_fill(&ui, &app, &args);
+    }
+    refresh_lists(&ui, &app.borrow());
+    ui.set_status_message(
+        tr(if demo {
+            "mode démonstration"
+        } else {
+            "prêt · en écoute sur le réseau local"
+        })
+        .into(),
+    );
+    if !demo {
+        load_devices();
+    }
+    if !demo {
+        system::become_primary(|| {
+            let _ = slint::invoke_from_event_loop(|| with_ui(|ui, _| show_window(ui)));
+        });
+    }
+
+    wire_callbacks(&ui, &app);
+    start_timers(&ui);
+
+    // ---- fermeture : quitter, ou se cacher dans la zone de notification ----
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.window().on_close_requested(move || {
+            let ui = ui_weak.unwrap();
+            remember_window_size(&ui, &mut app.borrow_mut());
+            if app.borrow().config.close_action == 1 && tray_available() {
+                return slint::CloseRequestResponse::HideWindow;
+            }
+            let _ = slint::quit_event_loop();
+            slint::CloseRequestResponse::HideWindow
+        });
+    }
+
+    updater::install(&ui);
+    {
+        let a = app.borrow();
+        if a.config.update_check && !demo {
+            updater::check_at_startup(&ui, a.config.update_prerelease);
+        }
+    }
+
+    // Démarrage avec le système : fenêtre normale, réduite ou cachée.
+    let start_mode = if autostarted {
+        app.borrow().config.start_mode
+    } else {
+        0
+    };
+    ui.show().expect("affichage de la fenêtre");
+    if start_mode == 1 {
+        ui.window().set_minimized(true);
+    }
+    // L'icône de notification se crée une fois la boucle d'événements lancée
+    // (exigence de Windows) ; la fenêtre ne se cache qu'ensuite, si l'icône existe.
+    {
+        let ui_weak = ui.as_weak();
+        slint::Timer::single_shot(Duration::from_millis(0), move || {
+            start_tray();
+            if let Some(ui) = ui_weak.upgrade()
+                && start_mode == 2
+            {
+                hide_to_tray(&ui);
+            }
+        });
+    }
+
+    slint::run_event_loop_until_quit().expect("boucle d'événements");
+
+    // Sortie propre : déconnexion annoncée à l'autre, réglages enregistrés.
+    let service = app.borrow_mut().service.take();
+    drop(service);
+    save_now(&app.borrow());
+    if !demo {
+        system::release_instance();
+    }
+    log::info!("SpeakToMe fermé");
+}
+
+// ---------------------------------------------------------------------------
+// Événements du réseau
+// ---------------------------------------------------------------------------
+
+fn on_event(ev: Event) {
+    with_ui(|ui, app| {
+        match ev {
+            Event::Peers(peers) => app.borrow_mut().peers = peers,
+            Event::Invites(invites) => {
+                let new: Vec<String> = {
+                    let a = app.borrow();
+                    invites
+                        .iter()
+                        .filter(|i| !a.invites.contains(i))
+                        .map(|i| i.name.clone())
+                        .collect()
+                };
+                app.borrow_mut().invites = invites;
+                if let Some(name) = new.first() {
+                    ui.set_status_message(
+                        format!("{name} {}", tr("veut te parler : clique sur « rejoindre »"))
+                            .into(),
+                    );
+                    // Rien de choisi : on montre l'invitation.
+                    if ui.get_selected_address().is_empty() {
+                        let a = app.borrow();
+                        if let Some(i) = a.invites.first() {
+                            ui.set_selected_address(i.address.to_string().into());
+                        }
+                    }
+                }
+            }
+            Event::Call(view) => {
+                let before = app.borrow().call.phase;
+                if view.phase == Phase::Talking && before != Phase::Talking {
+                    app.borrow_mut().autoconnect.disarm();
+                    ui.set_status_message(
+                        format!("{} {}", tr("en conversation avec"), view.name).into(),
+                    );
+                }
+                if view.phase == Phase::Waiting && before == Phase::Idle {
+                    ui.set_status_message(
+                        format!("{} {}", tr("connecté, en attente de"), view.name).into(),
+                    );
+                }
+                if view.phase == Phase::Idle && before != Phase::Idle {
+                    ui.set_status_message(tr("déconnecté").into());
+                }
+                if view.phase != Phase::Idle {
+                    ui.set_selected_address(view.address.clone().into());
+                }
+                app.borrow_mut().call = view;
+            }
+            Event::Latency(l) => {
+                ui.set_latency(match l {
+                    Some(tenths) => format_latency(tenths).into(),
+                    None => "—".into(),
+                });
+                return;
+            }
+            Event::Notice(n) => {
+                let text = match n {
+                    Notice::Left(name) => format!(
+                        "{name} {}",
+                        tr("s’est déconnecté · en attente de son retour")
+                    ),
+                    Notice::Lost(name) => format!(
+                        "{} {name} · {}",
+                        tr("connexion perdue avec"),
+                        tr("en attente de son retour")
+                    ),
+                    Notice::Audio(e) => format!("{} : {e}", tr("audio impossible")),
+                    Notice::PortBusy => tr(
+                        "port UDP 39482 occupé : un autre programme l’utilise, connexion impossible",
+                    ),
+                };
+                ui.set_status_message(text.into());
+            }
+        }
+        refresh_lists(ui, &app.borrow());
+        update_tray_menu(&app.borrow());
+    });
+}
+
+fn format_latency(tenths: u32) -> String {
+    let s = format!("{}.{} ms", tenths / 10, tenths % 10);
+    if i18n::is_french() {
+        s.replace('.', ",")
+    } else {
+        s
+    }
+}
+
+fn format_duration(d: Duration) -> String {
+    let s = d.as_secs();
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60)
+    } else {
+        format!("{:02}:{:02}", s / 60, s % 60)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Affichage
+// ---------------------------------------------------------------------------
+
+fn refresh_lists(ui: &AppWindow, app: &App) {
+    // Réseau : invitations d'abord (même non annoncées), puis les autres.
+    let mut addresses: Vec<String> = app.invites.iter().map(|i| i.address.to_string()).collect();
+    for p in &app.peers {
+        let a = p.address.to_string();
+        if !addresses.contains(&a) {
+            addresses.push(a);
+        }
+    }
+    let peers: Vec<PeerView> = addresses.iter().map(|a| app.peer_view(a)).collect();
+    ui.set_peers(ModelRc::new(VecModel::from(peers)));
+    let favorites: Vec<PeerView> = app
+        .config
+        .favorites
+        .iter()
+        .map(|f| app.peer_view(&f.address))
+        .collect();
+    ui.set_favorites(ModelRc::new(VecModel::from(favorites)));
+    ui.set_network_count(app.peers.len() as i32);
+
+    let selected = ui.get_selected_address().to_string();
+    if !selected.is_empty() {
+        ui.set_selected_peer(app.peer_view(&selected));
+    }
+    let c = &app.call;
+    ui.set_phase(match c.phase {
+        Phase::Idle => 0,
+        Phase::Waiting => 1,
+        Phase::Talking => 2,
+    });
+    ui.set_call_name(c.name.clone().into());
+    ui.set_call_address(c.address.clone().into());
+    ui.set_call_code(c.code.clone().into());
+}
+
+fn apply_sound(ui: &AppWindow, app: &App) {
+    let c = &app.config;
+    ui.set_muted(c.muted);
+    ui.set_volume(c.volume);
+    ui.set_boost(c.allow_boost);
+    ui.set_noise(c.noise);
+    ui.set_strength(c.noise_strength);
+    let names = |list: &[DeviceInfo]| -> ModelRc<SharedString> {
+        let mut v: Vec<SharedString> = vec![tr("par défaut du système").into()];
+        v.extend(list.iter().map(|d| SharedString::from(d.name.as_str())));
+        ModelRc::new(VecModel::from(v))
+    };
+    let index = |list: &[DeviceInfo], id: &str| -> i32 {
+        if id.is_empty() {
+            return 0;
+        }
+        list.iter()
+            .position(|d| d.id == id)
+            .map_or(-1, |i| i as i32 + 1)
+    };
+    ui.set_inputs(names(&app.inputs));
+    ui.set_outputs(names(&app.outputs));
+    ui.set_input_index(index(&app.inputs, &c.input));
+    ui.set_output_index(index(&app.outputs, &c.output));
+}
+
+fn apply_settings(ui: &AppWindow, app: &App) {
+    let c = &app.config;
+    let accent = ACCENTS[usize::from(c.accent).min(ACCENTS.len() - 1)];
+    let theme = ui.global::<Theme>();
+    theme.set_accent(Color::from_rgb_u8(
+        (accent >> 16) as u8,
+        (accent >> 8) as u8,
+        accent as u8,
+    ));
+    theme.set_reduce_motion(c.reduce_motion);
+    let pre = c.update_prerelease.unwrap_or(!semver_is_release(VERSION));
+    ui.set_settings(SettingsView {
+        autostart: if app.demo {
+            false
+        } else {
+            system::autostart_enabled()
+        },
+        start_mode: i32::from(c.start_mode),
+        close_action: i32::from(c.close_action),
+        tray_available: tray_available(),
+        language: match c.language.as_str() {
+            "fr" => 1,
+            "en" => 2,
+            _ => 0,
+        },
+        update_check: c.update_check,
+        update_prerelease: pre,
+        update_status: app.update_status.clone().into(),
+        autoconnect: c.autoconnect,
+        boost: c.allow_boost,
+        accent: i32::from(c.accent),
+        reduce_motion: c.reduce_motion,
+        version: VERSION.into(),
+        data_dir: paths::data_dir().display().to_string().into(),
+    });
+}
+
+fn semver_is_release(v: &str) -> bool {
+    !v.contains('-')
+}
+
+/// Liste des micros et sorties, lue hors du fil de l'interface.
+fn load_devices() {
+    with_ui(|ui, _| ui.set_devices_loading(true));
+    std::thread::spawn(|| {
+        let (inputs, outputs) = engine::list_devices();
+        log::info!("{} micros, {} sorties", inputs.len(), outputs.len());
+        let _ = slint::invoke_from_event_loop(move || {
+            with_ui(|ui, app| {
+                {
+                    let mut a = app.borrow_mut();
+                    a.inputs = inputs;
+                    a.outputs = outputs;
+                }
+                ui.set_devices_loading(false);
+                apply_sound(ui, &app.borrow());
+            });
+        });
+    });
+}
+
+fn start_timers(ui: &AppWindow) {
+    // Vumètres et durée de la conversation.
+    let meters = slint::Timer::default();
+    {
+        let ui_weak = ui.as_weak();
+        meters.start(
+            slint::TimerMode::Repeated,
+            Duration::from_millis(50),
+            move || {
+                let Some(ui) = ui_weak.upgrade() else { return };
+                with_ui(|_, app| {
+                    let a = app.borrow();
+                    let talking = a.call.phase == Phase::Talking;
+                    let c = &a.shared.controls;
+                    ui.set_mic_level(if talking {
+                        Controls::f32(&c.mic_level)
+                    } else {
+                        0.0
+                    });
+                    ui.set_out_level(if talking {
+                        Controls::f32(&c.out_level)
+                    } else {
+                        0.0
+                    });
+                    if let Some(start) = a.call.started {
+                        ui.set_call_duration(format_duration(start.elapsed()).into());
+                    }
+                });
+            },
+        );
+    }
+    // Connexion automatique aux favoris, et journal des compteurs audio.
+    let slow = slint::Timer::default();
+    let mut last_log = Instant::now();
+    slow.start(
+        slint::TimerMode::Repeated,
+        Duration::from_secs(1),
+        move || {
+            with_ui(|_, app| {
+                let next = {
+                    let mut a = app.borrow_mut();
+                    if a.call.phase != Phase::Idle || !a.autoconnect.armed() {
+                        None
+                    } else {
+                        let favorites: Vec<Ipv4Addr> = a
+                            .config
+                            .favorites
+                            .iter()
+                            .filter_map(|f| f.address.parse().ok())
+                            .collect();
+                        let peers = a.peers.clone();
+                        a.autoconnect.next(
+                            &favorites,
+                            |ip| peers.iter().any(|p| p.address == ip && !p.busy),
+                            Instant::now(),
+                        )
+                    }
+                };
+                if let Some(ip) = next {
+                    let a = app.borrow();
+                    log::info!("connexion automatique au favori {ip}");
+                    a.send(Command::Connect {
+                        address: ip,
+                        name: a.name_of(&ip.to_string()),
+                    });
+                }
+                if last_log.elapsed() >= Duration::from_secs(30) {
+                    last_log = Instant::now();
+                    if let Ok(m) = app.borrow().shared.metrics.lock()
+                        && let Some(m) = m.as_ref()
+                    {
+                        log::info!("audio · {}", m.summary());
+                    }
+                }
+            });
+        },
+    );
+    // Les minuteries vivent aussi longtemps que la boucle d'événements.
+    std::mem::forget(meters);
+    std::mem::forget(slow);
+}
+
+// ---------------------------------------------------------------------------
+// Actions de l'interface
+// ---------------------------------------------------------------------------
+
+fn connect(ui: &AppWindow, app: &Rc<RefCell<App>>, address: &str) {
+    let Ok(ip) = address.parse::<Ipv4Addr>() else {
+        return;
+    };
+    let mut a = app.borrow_mut();
+    // Toute action manuelle désarme la connexion automatique (comme DuoVoice).
+    a.autoconnect.disarm();
+    if a.demo {
+        drop(a);
+        ui.set_status_message(tr("mode démonstration").into());
+        return;
+    }
+    a.send(Command::Connect {
+        address: ip,
+        name: a.name_of(address),
+    });
+}
+
+fn disconnect(app: &Rc<RefCell<App>>) {
+    let mut a = app.borrow_mut();
+    a.autoconnect.disarm();
+    a.send(Command::Disconnect);
+}
+
+fn add_favorite(app: &mut App, address: &str) {
+    if !app.config.is_favorite(address) {
+        let name = app.name_of(address);
+        app.config.favorites.push(Favorite {
+            name,
+            address: address.to_string(),
+        });
+    }
+}
+
+fn wire_callbacks(ui: &AppWindow, app: &Rc<RefCell<App>>) {
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_select_peer(move |address| {
+            let ui = ui_weak.unwrap();
+            ui.set_selected_address(address);
+            refresh_lists(&ui, &app.borrow());
+        });
+    }
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_connect(move |address| connect(&ui_weak.unwrap(), &app, &address));
+    }
+    {
+        let app = app.clone();
+        ui.on_disconnect(move || disconnect(&app));
+    }
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_add_address(move |text| {
+            let ui = ui_weak.unwrap();
+            match parse_lan_address(&text) {
+                Some(ip) => {
+                    let address = ip.to_string();
+                    add_favorite(&mut app.borrow_mut(), &address);
+                    ui.set_address_input("".into());
+                    ui.set_address_error("".into());
+                    ui.set_selected_address(address.into());
+                    schedule_save();
+                    refresh_lists(&ui, &app.borrow());
+                    update_tray_menu(&app.borrow());
+                }
+                None => ui.set_address_error(
+                    tr("Adresse IPv4 du réseau local attendue (ex. 192.168.1.20).").into(),
+                ),
+            }
+        });
+    }
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_toggle_favorite(move |address| {
+            let ui = ui_weak.unwrap();
+            {
+                let mut a = app.borrow_mut();
+                if a.config.is_favorite(&address) {
+                    a.config.favorites.retain(|f| f.address != address.as_str());
+                } else {
+                    add_favorite(&mut a, &address);
+                }
+            }
+            schedule_save();
+            refresh_lists(&ui, &app.borrow());
+            update_tray_menu(&app.borrow());
+        });
+    }
+    {
+        let app = app.clone();
+        ui.on_name_edited(move |name| {
+            let mut a = app.borrow_mut();
+            a.config.name = config::clean_name(&name);
+            let n = a.network_name();
+            if let Ok(mut shared) = a.shared.name.lock() {
+                *shared = n;
+            }
+            schedule_save();
+        });
+    }
+
+    // ---- son ----
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_toggle_mute(move || {
+            let ui = ui_weak.unwrap();
+            let muted = {
+                let mut a = app.borrow_mut();
+                a.config.muted = !a.config.muted;
+                a.shared
+                    .controls
+                    .muted
+                    .store(a.config.muted, Ordering::Relaxed);
+                a.config.muted
+            };
+            ui.set_muted(muted);
+            ui.set_status_message(
+                tr(if muted {
+                    "micro coupé"
+                } else {
+                    "micro rétabli"
+                })
+                .into(),
+            );
+            schedule_save();
+            update_tray_menu(&app.borrow());
+        });
+    }
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_volume_changed(move |v| {
+            let mut a = app.borrow_mut();
+            let max = if a.config.allow_boost { 2.0 } else { 1.0 };
+            // Aimanté sur 100 %.
+            let v = if (v - 1.0).abs() < 0.03 {
+                1.0
+            } else {
+                v.clamp(0.0, max)
+            };
+            a.config.volume = v;
+            Controls::set_f32(&a.shared.controls.volume, v);
+            ui_weak.unwrap().set_volume(v);
+            schedule_save();
+        });
+    }
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_noise_toggled(move |on| {
+            let mut a = app.borrow_mut();
+            a.config.noise = on;
+            a.shared.controls.noise.store(on, Ordering::Relaxed);
+            ui_weak.unwrap().set_noise(on);
+            schedule_save();
+        });
+    }
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_strength_changed(move |v| {
+            let mut a = app.borrow_mut();
+            let v = v.clamp(0.0, 1.0);
+            a.config.noise_strength = v;
+            Controls::set_f32(&a.shared.controls.strength, v);
+            ui_weak.unwrap().set_strength(v);
+            schedule_save();
+        });
+    }
+    for input in [true, false] {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        let cb = move |i: i32| {
+            {
+                let mut a = app.borrow_mut();
+                let list = if input { &a.inputs } else { &a.outputs };
+                let id = if i <= 0 {
+                    String::new()
+                } else {
+                    list.get(i as usize - 1)
+                        .map(|d| d.id.clone())
+                        .unwrap_or_default()
+                };
+                if input {
+                    a.config.input = id;
+                } else {
+                    a.config.output = id;
+                }
+                a.send(Command::SetDevices {
+                    input: a.config.input.clone(),
+                    output: a.config.output.clone(),
+                });
+            }
+            apply_sound(&ui_weak.unwrap(), &app.borrow());
+            schedule_save();
+        };
+        if input {
+            ui.on_input_chosen(cb);
+        } else {
+            ui.on_output_chosen(cb);
+        }
+    }
+    ui.on_refresh_devices(load_devices);
+
+    // ---- paramètres ----
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_open_settings(move || {
+            let ui = ui_weak.unwrap();
+            apply_settings(&ui, &app.borrow());
+            ui.set_settings_open(true);
+        });
+    }
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_setting_changed(move |key, value| {
+            let ui = ui_weak.unwrap();
+            change_setting(&ui, &app, &key, value);
+        });
+    }
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_check_updates(move || {
+            let pre = app.borrow().config.update_prerelease;
+            updater::check(&ui_weak.unwrap(), pre);
+        });
+    }
+    ui.on_open_link(|url| {
+        if url.starts_with("https://github.com/NayxYann/SpeakToMe") {
+            let _ = open::that(url.as_str());
+        }
+    });
+    ui.on_open_log(|| {
+        let _ = open::that(paths::log_path());
+    });
+    ui.on_open_data_dir(|| {
+        let _ = std::fs::create_dir_all(paths::data_dir());
+        let _ = open::that(paths::data_dir());
+    });
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_quit(move || {
+            if let Some(ui) = ui_weak.upgrade() {
+                remember_window_size(&ui, &mut app.borrow_mut());
+            }
+            let _ = slint::quit_event_loop();
+        });
+    }
+}
+
+fn change_setting(ui: &AppWindow, app: &Rc<RefCell<App>>, key: &str, value: i32) {
+    let on = value != 0;
+    let mut status = None;
+    {
+        let mut a = app.borrow_mut();
+        let c = &mut a.config;
+        match key {
+            "autostart" => {
+                if let Err(e) = system::set_autostart(on) {
+                    log::warn!("démarrage avec le système : {e}");
+                    status = Some(format!("{} ({e})", tr("réglage impossible")));
+                }
+            }
+            "start.mode" => c.start_mode = value.clamp(0, 2) as u8,
+            "close.action" => c.close_action = value.clamp(0, 1) as u8,
+            "language" => {
+                c.language = ["auto", "fr", "en"][value.clamp(0, 2) as usize].into();
+                i18n::apply_language(c.language_code());
+            }
+            "update.check" => c.update_check = on,
+            "update.prerelease" => c.update_prerelease = Some(on),
+            "autoconnect" => {
+                c.autoconnect = on;
+                // Décocher annule ce qui reste à faire ; cocher sert au prochain lancement.
+                if !on {
+                    a.autoconnect.disarm();
+                }
+            }
+            "boost" => {
+                c.allow_boost = on;
+                if !on && c.volume > 1.0 {
+                    c.volume = 1.0;
+                    Controls::set_f32(&a.shared.controls.volume, 1.0);
+                }
+            }
+            "accent" => c.accent = value.clamp(0, ACCENTS.len() as i32 - 1) as u8,
+            "reduce-motion" => c.reduce_motion = on,
+            _ => log::warn!("réglage inconnu : {key}"),
+        }
+    }
+    save_now(&app.borrow());
+    apply_settings(ui, &app.borrow());
+    apply_sound(ui, &app.borrow());
+    refresh_lists(ui, &app.borrow());
+    update_tray_menu(&app.borrow());
+    if let Some(s) = status {
+        ui.set_status_message(s.into());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Fenêtre et zone de notification
+// ---------------------------------------------------------------------------
+
+fn remember_window_size(ui: &AppWindow, app: &mut App) {
+    if !ui.window().is_visible() || ui.window().is_minimized() {
+        return;
+    }
+    let size = ui.window().size().to_logical(ui.window().scale_factor());
+    app.config.window = Some((size.width.round(), size.height.round()));
+    save_now(app);
+}
+
+/// Montre la fenêtre et la passe au premier plan.
+pub fn show_window(ui: &AppWindow) {
+    let _ = ui.show();
+    ui.window().set_minimized(false);
+    use slint::winit_030::WinitWindowAccessor;
+    let _ = ui.window().with_winit_window(|w| w.focus_window());
+}
+
+/// Cache la fenêtre dans la zone de notification (réduit si elle n'existe pas).
+pub fn hide_to_tray(ui: &AppWindow) {
+    if tray_available() {
+        let _ = ui.hide();
+    } else {
+        ui.window().set_minimized(true);
+    }
+}
+
+fn tray_available() -> bool {
+    TRAY.with(|t| t.borrow().is_some())
+}
+
+fn tray_menu(app: &App) -> tray::MenuSpec {
+    let c = &app.call;
+    let status = match c.phase {
+        Phase::Idle => tr("non connecté"),
+        Phase::Waiting => format!("{} {}", tr("en attente de"), c.name),
+        Phase::Talking => format!("{} {}", tr("en conversation avec"), c.name),
+    };
+    let mut peers = Vec::new();
+    if c.phase == Phase::Idle {
+        for i in &app.invites {
+            peers.push((
+                i.address.to_string(),
+                format!("{} {}", tr("rejoindre"), i.name),
+            ));
+        }
+        let mut candidates: Vec<String> = app
+            .config
+            .favorites
+            .iter()
+            .map(|f| f.address.clone())
+            .collect();
+        candidates.extend(app.peers.iter().map(|p| p.address.to_string()));
+        for a in candidates {
+            if peers.len() >= 8 || peers.iter().any(|(x, _)| *x == a) {
+                continue;
+            }
+            peers.push((
+                a.clone(),
+                format!("{} {}", tr("se connecter à"), app.name_of(&a)),
+            ));
+        }
+    }
+    tray::MenuSpec {
+        show: tr("afficher SpeakToMe"),
+        status,
+        peers,
+        mute: tr(if app.config.muted {
+            "rétablir le micro"
+        } else {
+            "couper le micro"
+        }),
+        hangup: (c.phase != Phase::Idle).then(|| tr("se déconnecter")),
+        quit: tr("quitter SpeakToMe"),
+    }
+}
+
+fn start_tray() {
+    with_ui(|_, app| {
+        let spec = tray_menu(&app.borrow());
+        let handle = tray::start(spec, |event| {
+            let _ = slint::invoke_from_event_loop(move || on_tray_event(event));
+        });
+        TRAY.with(|t| *t.borrow_mut() = handle);
+    });
+}
+
+fn update_tray_menu(app: &App) {
+    let spec = tray_menu(app);
+    TRAY.with(|t| {
+        if let Some(h) = t.borrow().as_ref() {
+            h.set_menu(spec);
+        }
+    });
+}
+
+fn on_tray_event(event: tray::TrayEvent) {
+    with_ui(|ui, app| match event {
+        tray::TrayEvent::Toggle => {
+            if ui.window().is_visible() && !ui.window().is_minimized() {
+                remember_window_size(ui, &mut app.borrow_mut());
+                let _ = ui.hide();
+            } else {
+                show_window(ui);
+            }
+        }
+        tray::TrayEvent::Show => show_window(ui),
+        tray::TrayEvent::Call(address) => connect(ui, app, &address),
+        tray::TrayEvent::Mute => ui.invoke_toggle_mute(),
+        tray::TrayEvent::Hangup => disconnect(app),
+        tray::TrayEvent::Quit => {
+            remember_window_size(ui, &mut app.borrow_mut());
+            let _ = slint::quit_event_loop();
+        }
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Démonstration (captures, vérification de l'interface sans réseau)
+// ---------------------------------------------------------------------------
+
+fn demo_fill(ui: &AppWindow, app: &Rc<RefCell<App>>, args: &[String]) {
+    let mut a = app.borrow_mut();
+    let peer = |id, name: &str, last, busy| Peer {
+        id,
+        name: name.into(),
+        address: Ipv4Addr::new(192, 168, 1, last),
+        busy,
+    };
+    a.peers = vec![
+        peer(1, "Bureau", 20, false),
+        peer(2, "Salon-PC", 31, false),
+        peer(3, "Portable de Léa", 44, true),
+    ];
+    a.invites = vec![Invite {
+        name: "Salon-PC".into(),
+        address: Ipv4Addr::new(192, 168, 1, 31),
+    }];
+    a.config.name = "Atelier".into();
+    a.config.favorites = vec![
+        Favorite {
+            name: "Bureau".into(),
+            address: "192.168.1.20".into(),
+        },
+        Favorite {
+            name: "Grenier".into(),
+            address: "192.168.1.77".into(),
+        },
+    ];
+    a.inputs = vec![
+        DeviceInfo {
+            id: "demo:mic".into(),
+            name: "Micro du casque USB".into(),
+        },
+        DeviceInfo {
+            id: "demo:webcam".into(),
+            name: "Webcam (micro stéréo)".into(),
+        },
+    ];
+    a.outputs = vec![DeviceInfo {
+        id: "demo:out".into(),
+        name: "Casque USB".into(),
+    }];
+    a.config.input = "demo:mic".into();
+    a.config.output = "demo:out".into();
+    ui.set_my_name("Atelier".into());
+    if args.iter().any(|x| x == "--demo=talking") {
+        a.call = CallView {
+            phase: Phase::Talking,
+            name: "Bureau".into(),
+            address: "192.168.1.20".into(),
+            code: "482 913".into(),
+            started: Some(Instant::now() - Duration::from_secs(754)),
+        };
+        a.invites.clear();
+        ui.set_latency(format_latency(12).into());
+        Controls::set_f32(&a.shared.controls.mic_level, 0.35);
+        Controls::set_f32(&a.shared.controls.out_level, 0.2);
+        ui.set_selected_address("192.168.1.20".into());
+    } else if args.iter().any(|x| x == "--demo=waiting") {
+        a.call = CallView {
+            phase: Phase::Waiting,
+            name: "Bureau".into(),
+            address: "192.168.1.20".into(),
+            ..Default::default()
+        };
+        a.invites.clear();
+    } else {
+        ui.set_selected_address("192.168.1.31".into());
+    }
+    drop(a);
+    apply_sound(ui, &app.borrow());
+    if args.iter().any(|x| x == "--demo=settings") {
+        ui.set_settings_open(true);
+        ui.set_settings_section(1);
+    }
+}

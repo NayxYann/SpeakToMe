@@ -1,0 +1,11 @@
+name: Idée
+description: Proposer une amélioration ou une nouvelle fonction
+labels: [idée]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: L'idée
+      description: Ce que tu voudrais, et dans quelle situation ça t'aiderait.
+    validations:
+      required: true

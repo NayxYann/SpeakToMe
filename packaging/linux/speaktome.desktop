@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=SpeakToMe
+GenericName=LAN voice intercom
+GenericName[fr]=Intercom vocal sur le réseau local
+Comment=Talk between two computers on the local network
+Comment[fr]=Parler entre deux ordinateurs du réseau local
+Exec=speaktome
+Icon=speaktome
+Terminal=false
+Categories=Network;Audio;Telephony;
+Keywords=voice;intercom;lan;microphone;voix;intercom;réseau;micro;
+StartupWMClass=speaktome

@@ -1,0 +1,53 @@
+// Icônes de l'interface : Lucide (https://lucide.dev, licence ISC),
+// dessinées en blanc et recolorées avec `colorize`.
+
+export global Icons {
+    out property <image> mic: @image-url("../../../assets/icons/ui/mic.svg");
+    out property <image> mic-off: @image-url("../../../assets/icons/ui/mic-off.svg");
+    out property <image> phone: @image-url("../../../assets/icons/ui/phone.svg");
+    out property <image> phone-off: @image-url("../../../assets/icons/ui/phone-off.svg");
+    out property <image> phone-in: @image-url("../../../assets/icons/ui/phone-incoming.svg");
+    out property <image> phone-call: @image-url("../../../assets/icons/ui/phone-call.svg");
+    out property <image> volume: @image-url("../../../assets/icons/ui/volume-2.svg");
+    out property <image> headphones: @image-url("../../../assets/icons/ui/headphones.svg");
+    out property <image> monitor: @image-url("../../../assets/icons/ui/monitor.svg");
+    out property <image> radio: @image-url("../../../assets/icons/ui/radio.svg");
+    out property <image> shield: @image-url("../../../assets/icons/ui/shield-check.svg");
+    out property <image> star: @image-url("../../../assets/icons/ui/star.svg");
+    out property <image> plus: @image-url("../../../assets/icons/ui/plus.svg");
+    out property <image> close: @image-url("../../../assets/icons/ui/x.svg");
+    out property <image> settings: @image-url("../../../assets/icons/ui/settings.svg");
+    out property <image> refresh: @image-url("../../../assets/icons/ui/refresh-cw.svg");
+    out property <image> info: @image-url("../../../assets/icons/ui/info.svg");
+    out property <image> download: @image-url("../../../assets/icons/ui/download.svg");
+    out property <image> power: @image-url("../../../assets/icons/ui/power.svg");
+    out property <image> keyboard: @image-url("../../../assets/icons/ui/keyboard.svg");
+    out property <image> check: @image-url("../../../assets/icons/ui/check.svg");
+    out property <image> trash: @image-url("../../../assets/icons/ui/trash-2.svg");
+    out property <image> pencil: @image-url("../../../assets/icons/ui/pencil.svg");
+    out property <image> chevron: @image-url("../../../assets/icons/ui/chevron-down.svg");
+    out property <image> wave: @image-url("../../../assets/icons/ui/audio-lines.svg");
+    out property <image> activity: @image-url("../../../assets/icons/ui/activity.svg");
+    out property <image> palette: @image-url("../../../assets/icons/ui/palette.svg");
+    out property <image> file: @image-url("../../../assets/icons/ui/file-text.svg");
+    out property <image> folder: @image-url("../../../assets/icons/ui/folder-open.svg");
+    out property <image> lock: @image-url("../../../assets/icons/ui/lock.svg");
+}
+
+// Icône recolorée, centrée dans son cadre.
+export component Icon {
+    in property <image> source;
+    in property <color> color: #b9b9c3;
+    in property <length> size: 16px;
+    in property <angle> rotation: 0deg;
+    width: root.size;
+    height: root.size;
+    Image {
+        source: root.source;
+        colorize: root.color;
+        width: root.size;
+        height: root.size;
+        image-rendering: smooth;
+        transform-rotation: root.rotation;
+    }
+}

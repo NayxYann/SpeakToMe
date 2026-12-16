@@ -1,0 +1,267 @@
+// Fenêtre des paramètres : enregistrement immédiat, pas de bouton « valider ».
+
+import { Theme } from "theme.slint";
+import { Btn, NavItem, Key, Toggle, Choice, Row, Heading, LinkText } from "widgets.slint";
+import { Icons, Icon } from "icons.slint";
+
+export struct SettingsView {
+    autostart: bool,
+    start-mode: int,
+    close-action: int,
+    // Zone de notification utilisable sur ce système.
+    tray-available: bool,
+    language: int,
+    update-check: bool,
+    update-prerelease: bool,
+    update-status: string,
+    autoconnect: bool,
+    boost: bool,
+    accent: int,
+    reduce-motion: bool,
+    version: string,
+    data-dir: string,
+}
+
+component Shortcut inherits Rectangle {
+    in property <string> keys;
+    in property <string> action;
+    height: 34px;
+    HorizontalLayout {
+        spacing: 16px;
+        Rectangle {
+            width: 150px;
+            Key { x: 0; text: root.keys; }
+        }
+        Text { text: root.action; color: Theme.text-soft; vertical-alignment: center; }
+    }
+}
+
+component Para inherits Text {
+    color: Theme.text-muted;
+    font-size: 12px;
+    wrap: word-wrap;
+}
+
+export component SettingsDialog inherits Rectangle {
+    in property <SettingsView> s;
+    in-out property <int> section: 0;
+    callback changed(string, int);
+    callback check-updates();
+    callback open-link(string);
+    callback open-log();
+    callback open-data-dir();
+    callback close();
+
+    // Fond assombri : un clic hors de la fenêtre la ferme.
+    Rectangle {
+        background: #000000a0;
+        TouchArea { clicked => { root.close(); } }
+    }
+
+    Rectangle {
+        width: min(760px, root.width - 30px);
+        height: min(520px, root.height - 30px);
+        border-radius: Theme.radius;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        drop-shadow-blur: 60px;
+        drop-shadow-offset-y: 24px;
+        drop-shadow-color: #00000099;
+        TouchArea { }
+
+        Rectangle {
+            x: 14px;
+            y: -8px;
+            width: lbl.preferred-width + 12px;
+            height: 16px;
+            background: Theme.panel;
+            lbl := Text { text: @tr("paramètres"); color: Theme.text-muted; font-size: 12px; }
+        }
+
+        HorizontalLayout {
+            padding: 14px;
+            spacing: 14px;
+            // ---- sections ----
+            VerticalLayout {
+                width: 170px;
+                spacing: 2px;
+                Text { text: @tr("Paramètres"); font-size: 20px; font-weight: 800; color: Theme.text; }
+                Rectangle { height: 14px; }
+                NavItem { text: @tr("général"); icon: Icons.settings; has-icon: true; hash: false; active: root.section == 0; clicked => { root.section = 0; } }
+                NavItem { text: @tr("connexion et son"); icon: Icons.phone; has-icon: true; hash: false; active: root.section == 1; clicked => { root.section = 1; } }
+                NavItem { text: @tr("apparence"); icon: Icons.palette; has-icon: true; hash: false; active: root.section == 2; clicked => { root.section = 2; } }
+                NavItem { text: @tr("raccourcis"); icon: Icons.keyboard; has-icon: true; hash: false; active: root.section == 3; clicked => { root.section = 3; } }
+                NavItem { text: @tr("à propos"); icon: Icons.info; has-icon: true; hash: false; active: root.section == 4; clicked => { root.section = 4; } }
+                Rectangle { vertical-stretch: 1; }
+                Text { text: @tr("Chaque réglage est enregistré tout de suite."); color: Theme.text-faint; font-size: 11px; wrap: word-wrap; }
+                Rectangle { height: 8px; }
+                Btn { text: @tr("fermer"); has-icon: true; icon: Icons.close; height: 36px; clicked => { root.close(); } }
+            }
+            Rectangle { width: 1px; background: Theme.border; }
+            // ---- contenu ----
+            Flickable {
+                horizontal-stretch: 1;
+                content-height: body.preferred-height;
+                body := VerticalLayout {
+                    padding-right: 10px;
+                    alignment: start;
+                    // ===== général =====
+                    if root.section == 0: VerticalLayout {
+                        Heading { text: @tr("DÉMARRAGE"); }
+                        Row {
+                            title: @tr("Lancer SpeakToMe avec le système");
+                            hint: @tr("À l’ouverture de ta session.");
+                            Toggle { on: root.s.autostart; toggled(v) => { root.changed("autostart", v ? 1 : 0); } }
+                        }
+                        Row {
+                            title: @tr("Au démarrage avec le système, ouvrir");
+                            hint: root.s.tray-available ? "" : @tr("Zone de notification indisponible sur ce système.");
+                            Choice {
+                                width: 270px;
+                                options: [@tr("fenêtre"), @tr("réduite"), @tr("notification")];
+                                selected: root.s.start-mode;
+                                chosen(i) => { root.changed("start.mode", i); }
+                            }
+                        }
+                        Rectangle { height: 18px; }
+                        Heading { text: @tr("FENÊTRE"); }
+                        Row {
+                            title: @tr("Le bouton ✕ de la fenêtre");
+                            hint: root.s.tray-available ? @tr("Clic sur l’icône de notification : afficher ou cacher ; clic droit : se connecter, micro, quitter.") : @tr("Zone de notification indisponible sur ce système.");
+                            Choice {
+                                width: 270px;
+                                enabled: root.s.tray-available;
+                                options: [@tr("quitte"), @tr("cache dans la notification")];
+                                selected: root.s.close-action;
+                                chosen(i) => { root.changed("close.action", i); }
+                            }
+                        }
+                        Row {
+                            title: @tr("Langue");
+                            hint: @tr("« auto » suit la langue du système.");
+                            Choice {
+                                width: 220px;
+                                options: [@tr("auto"), "français", "english"];
+                                selected: root.s.language;
+                                chosen(i) => { root.changed("language", i); }
+                            }
+                        }
+                        Rectangle { height: 18px; }
+                        Heading { text: @tr("MISES À JOUR"); }
+                        Row {
+                            title: @tr("Chercher les mises à jour au démarrage");
+                            hint: @tr("Rien n’est installé sans ton accord.");
+                            Toggle { on: root.s.update-check; toggled(v) => { root.changed("update.check", v ? 1 : 0); } }
+                        }
+                        Row {
+                            title: @tr("Proposer les versions préliminaires");
+                            hint: @tr("Alpha et bêta : nouveautés plus tôt, un peu moins rodées.");
+                            Toggle { on: root.s.update-prerelease; toggled(v) => { root.changed("update.prerelease", v ? 1 : 0); } }
+                        }
+                        Row {
+                            title: @tr("Version {}", root.s.version);
+                            hint: root.s.update-status;
+                            Btn { text: @tr("vérifier maintenant"); icon: Icons.refresh; has-icon: true; height: 34px; clicked => { root.check-updates(); } }
+                        }
+                    }
+                    // ===== connexion et son =====
+                    if root.section == 1: VerticalLayout {
+                        Heading { text: @tr("CONNEXION"); }
+                        Row {
+                            title: @tr("Se connecter aux favoris au démarrage");
+                            hint: @tr("Le premier favori présent sur le réseau, dans l’ordre d’ajout. La voix passe quand il se connecte aussi (à la main, ou avec la même option).");
+                            Toggle { on: root.s.autoconnect; toggled(v) => { root.changed("autoconnect", v ? 1 : 0); } }
+                        }
+                        Rectangle { height: 18px; }
+                        Heading { text: @tr("SON"); }
+                        Row {
+                            title: @tr("Volume reçu jusqu’à 200 %");
+                            hint: @tr("Pour une voix trop faible. Au-delà de 100 %, le son peut saturer.");
+                            Toggle { on: root.s.boost; toggled(v) => { root.changed("boost", v ? 1 : 0); } }
+                        }
+                        Rectangle { height: 12px; }
+                        Para { text: @tr("Micro stéréo : SpeakToMe garde son canal le plus fort au lieu de mélanger les deux, ce qui supprime l’écho et la voix métallique. Tu entends l’autre dans les deux oreilles."); }
+                        Rectangle { height: 10px; }
+                        Para { text: @tr("Débruitage : RNNoise, sur ton micro, avant l’envoi. L’intensité mélange le son débruité et le son d’origine, parfaitement alignés (pas de voix en double)."); }
+                        Rectangle { height: 10px; }
+                        Para { text: @tr("Un casque évite que l’autre s’entende dans tes haut-parleurs."); }
+                    }
+                    // ===== apparence =====
+                    if root.section == 2: VerticalLayout {
+                        Heading { text: @tr("APPARENCE"); }
+                        Row {
+                            title: @tr("Couleur d’accent");
+                            HorizontalLayout {
+                                spacing: 8px;
+                                for c[i] in [#a78bfa, #60a5fa, #4ade80, #fbbf24, #f472b6, #f87171]: Rectangle {
+                                    width: 26px;
+                                    height: 26px;
+                                    border-radius: 13px;
+                                    background: c;
+                                    border-width: root.s.accent == i ? 3px : 0;
+                                    border-color: Theme.text;
+                                    TouchArea { mouse-cursor: pointer; clicked => { root.changed("accent", i); } }
+                                }
+                            }
+                        }
+                        Row {
+                            title: @tr("Réduire les animations");
+                            Toggle { on: root.s.reduce-motion; toggled(v) => { root.changed("reduce-motion", v ? 1 : 0); } }
+                        }
+                    }
+                    // ===== raccourcis =====
+                    if root.section == 3: VerticalLayout {
+                        Heading { text: @tr("RACCOURCIS"); }
+                        Rectangle { height: 8px; }
+                        Shortcut { keys: @tr("Entrée"); action: @tr("se connecter à l’ordinateur choisi"); }
+                        Shortcut { keys: "ctrl m"; action: @tr("couper ou rétablir le micro"); }
+                        Shortcut { keys: "ctrl d"; action: @tr("se déconnecter"); }
+                        Shortcut { keys: "ctrl ,"; action: @tr("paramètres"); }
+                        Shortcut { keys: @tr("Échap"); action: @tr("fermer une fenêtre, un menu"); }
+                        Shortcut { keys: @tr("double-clic"); action: @tr("se connecter à un ordinateur de la liste"); }
+                    }
+                    // ===== à propos =====
+                    if root.section == 4: VerticalLayout {
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 14px;
+                            Image { source: @image-url("../../../assets/icons/speaktome.png"); width: 48px; height: 48px; }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 4px;
+                                Text { text: "SpeakToMe"; font-size: 20px; font-weight: 800; color: Theme.text; }
+                                Text { text: @tr("Version {}", root.s.version); color: Theme.text-muted; font-size: 12px; }
+                            }
+                        }
+                        Para { text: @tr("Intercom vocal entre deux ordinateurs du réseau local, Windows et Linux. Successeur de DuoVoice, écrit en Rust avec Slint. Aucun serveur, aucun compte : la voix va directement d’un ordinateur à l’autre."); }
+                        Rectangle { height: 6px; }
+                        Heading { text: @tr("SÉCURITÉ"); }
+                        Para { text: @tr("La voix est chiffrée de bout en bout (X25519, ChaCha20-Poly1305), avec une clé nouvelle à chaque connexion. Le micro n’est envoyé que lorsque l’autre ordinateur s’est connecté lui aussi. Mises à jour vérifiées (SHA-256) et installées seulement avec ton accord."); }
+                        Rectangle { height: 6px; }
+                        Heading { text: @tr("RÉSEAU"); }
+                        Para { text: @tr("Ports UDP 39481 (annonces) et 39482 (voix). Si l’autre ordinateur n’apparaît pas, autorise SpeakToMe sur les réseaux privés dans le pare-feu."); }
+                        Rectangle { height: 6px; }
+                        HorizontalLayout {
+                            spacing: 18px;
+                            alignment: start;
+                            LinkText { text: @tr("page du projet"); clicked => { root.open-link("https://github.com/NayxYann/SpeakToMe"); } }
+                            LinkText { text: @tr("signaler un problème"); clicked => { root.open-link("https://github.com/NayxYann/SpeakToMe/issues"); } }
+                            LinkText { text: @tr("licence GPL-3.0"); clicked => { root.open-link("https://github.com/NayxYann/SpeakToMe/blob/main/LICENSE"); } }
+                        }
+                        Rectangle { height: 6px; }
+                        Heading { text: @tr("DONNÉES"); }
+                        Text { text: root.s.data-dir; color: Theme.text-soft; font-size: 11px; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Btn { text: @tr("ouvrir le dossier"); icon: Icons.folder; has-icon: true; height: 32px; font-size: 12px; clicked => { root.open-data-dir(); } }
+                            Btn { text: @tr("ouvrir le journal"); icon: Icons.file; has-icon: true; height: 32px; font-size: 12px; clicked => { root.open-log(); } }
+                        }
+                        Para { text: @tr("Police JetBrains Mono (OFL), icônes Lucide (ISC). RNNoise via nnnoiseless (BSD)."); }
+                    }
+                }
+            }
+        }
+    }
+}

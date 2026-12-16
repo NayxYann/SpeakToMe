@@ -1,0 +1,344 @@
+# Traduction anglaise de SpeakToMe.
+# Le texte source (msgid) est le français utilisé dans les fichiers .slint.
+# Vérifiée par crates/speaktome/tests/traductions.rs.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid " · absent"
+msgstr " · away"
+
+msgid " · en conversation"
+msgstr " · in a conversation"
+
+msgid " · occupé"
+msgstr " · busy"
+
+msgid " · pas vu sur le réseau"
+msgstr " · not seen on the network"
+
+msgid " · présent sur le réseau"
+msgstr " · on the network"
+
+msgid "APPARENCE"
+msgstr "APPEARANCE"
+
+msgid "Alpha et bêta : nouveautés plus tôt, un peu moins rodées."
+msgstr "Alpha and beta: new features earlier, a bit less polished."
+
+msgid "Au démarrage avec le système, ouvrir"
+msgstr "When starting with the system, open"
+
+msgid "CONNEXION"
+msgstr "CONNECTION"
+
+msgid "Chaque réglage est enregistré tout de suite."
+msgstr "Every setting is saved right away."
+
+msgid "Chercher les mises à jour au démarrage"
+msgstr "Check for updates at startup"
+
+msgid "Choisis un ordinateur à gauche"
+msgstr "Pick a computer on the left"
+
+msgid "Clic sur l’icône de notification : afficher ou cacher ; clic droit : se connecter, micro, quitter."
+msgstr "Click the tray icon: show or hide; right click: connect, microphone, quit."
+
+msgid "Couleur d’accent"
+msgstr "Accent color"
+
+msgid "DONNÉES"
+msgstr "DATA"
+
+msgid "DÉMARRAGE"
+msgstr "STARTUP"
+
+msgid "Débruitage : RNNoise, sur ton micro, avant l’envoi. L’intensité mélange le son débruité et le son d’origine, parfaitement alignés (pas de voix en double)."
+msgstr "Noise reduction: RNNoise, on your microphone, before sending. The strength blends the denoised and the original sound, perfectly aligned (no doubled voice)."
+
+msgid "Entrée"
+msgstr "Enter"
+
+msgid "FENÊTRE"
+msgstr "WINDOW"
+
+msgid "Intercom vocal entre deux ordinateurs du réseau local, Windows et Linux. Successeur de DuoVoice, écrit en Rust avec Slint. Aucun serveur, aucun compte : la voix va directement d’un ordinateur à l’autre."
+msgstr "Voice intercom between two computers on the local network, Windows and Linux. Successor of DuoVoice, written in Rust with Slint. No server, no account: the voice goes straight from one computer to the other."
+
+msgid "La voix est chiffrée de bout en bout (X25519, ChaCha20-Poly1305), avec une clé nouvelle à chaque connexion. Le micro n’est envoyé que lorsque l’autre ordinateur s’est connecté lui aussi. Mises à jour vérifiées (SHA-256) et installées seulement avec ton accord."
+msgstr "The voice is end-to-end encrypted (X25519, ChaCha20-Poly1305), with a new key for every connection. The microphone is only sent once the other computer has connected too. Updates are verified (SHA-256) and only installed with your consent."
+
+msgid "La voix passera dès que {} se connectera aussi : un clic sur « rejoindre » de son côté, ou tout seul s’il se connecte aux favoris au démarrage."
+msgstr "The voice will flow as soon as {} connects too: one click on « join » on its side, or automatically if it connects to favorites at startup."
+
+msgid "Lancer SpeakToMe avec le système"
+msgstr "Start SpeakToMe with the system"
+
+msgid "Langue"
+msgstr "Language"
+
+msgid "Le bouton ✕ de la fenêtre"
+msgstr "The window's ✕ button"
+
+msgid "Le même code s’affiche sur l’autre écran : s’il est différent, quelqu’un s’est glissé entre vous."
+msgstr "The same code shows on the other screen: if it differs, someone got in between you."
+
+msgid "Le premier favori présent sur le réseau, dans l’ordre d’ajout. La voix passe quand il se connecte aussi (à la main, ou avec la même option)."
+msgstr "The first favorite on the network, in the order added. The voice flows when it connects too (by hand, or with the same option)."
+
+msgid "Les ordinateurs où SpeakToMe est ouvert apparaissent tout seuls. Sinon, ajoute son adresse IP en bas à gauche."
+msgstr "Computers running SpeakToMe show up by themselves. Otherwise, add its IP address at the bottom left."
+
+msgid "MICRO"
+msgstr "MICROPHONE"
+
+msgid "MISES À JOUR"
+msgstr "UPDATES"
+
+msgid "Paramètres"
+msgstr "Settings"
+
+msgid "Police JetBrains Mono (OFL), icônes Lucide (ISC). RNNoise via nnnoiseless (BSD)."
+msgstr "JetBrains Mono font (OFL), Lucide icons (ISC). RNNoise via nnnoiseless (BSD)."
+
+msgid "Ports UDP 39481 (annonces) et 39482 (voix). Si l’autre ordinateur n’apparaît pas, autorise SpeakToMe sur les réseaux privés dans le pare-feu."
+msgstr "UDP ports 39481 (announcements) and 39482 (voice). If the other computer does not show up, allow SpeakToMe on private networks in the firewall."
+
+msgid "Pour une voix trop faible. Au-delà de 100 %, le son peut saturer."
+msgstr "For a voice that is too quiet. Above 100 %, the sound may clip."
+
+msgid "Proposer les versions préliminaires"
+msgstr "Offer pre-release versions"
+
+msgid "RACCOURCIS"
+msgstr "SHORTCUTS"
+
+msgid "Recherche des ordinateurs SpeakToMe du réseau local…"
+msgstr "Looking for SpeakToMe computers on the local network…"
+
+msgid "Rien n’est installé sans ton accord."
+msgstr "Nothing is installed without your consent."
+
+msgid "RÉSEAU"
+msgstr "NETWORK"
+
+msgid "Réduire les animations"
+msgstr "Reduce animations"
+
+msgid "SON"
+msgstr "SOUND"
+
+msgid "SORTIE"
+msgstr "OUTPUT"
+
+msgid "Se connecter aux favoris au démarrage"
+msgstr "Connect to favorites at startup"
+
+msgid "SpeakToMe {} est disponible"
+msgstr "SpeakToMe {} is available"
+
+msgid "SÉCURITÉ"
+msgstr "SECURITY"
+
+msgid "Un casque évite que l’autre s’entende dans tes haut-parleurs."
+msgstr "Headphones stop the other person from hearing themselves through your speakers."
+
+msgid "Version {}"
+msgstr "Version {}"
+
+msgid "Volume reçu jusqu’à 200 %"
+msgstr "Received volume up to 200 %"
+
+msgid "Zone de notification indisponible sur ce système."
+msgstr "System tray unavailable on this system."
+
+msgid "actualiser"
+msgstr "refresh"
+
+msgid "ajouter aux favoris"
+msgstr "add to favorites"
+
+msgid "ajouter une adresse IP"
+msgstr "add an IP address"
+
+msgid "apparence"
+msgstr "appearance"
+
+msgid "auto"
+msgstr "auto"
+
+msgid "cache dans la notification"
+msgstr "hides in the tray"
+
+msgid "ce pc"
+msgstr "this pc"
+
+msgid "chiffré"
+msgstr "encrypted"
+
+msgid "chiffré · code"
+msgstr "encrypted · code"
+
+msgid "connecté · en attente de l’autre ordinateur"
+msgstr "connected · waiting for the other computer"
+
+msgid "connexion"
+msgstr "connection"
+
+msgid "connexion et son"
+msgstr "connection and sound"
+
+msgid "conversation"
+msgstr "conversation"
+
+msgid "couper le micro"
+msgstr "mute the microphone"
+
+msgid "couper ou rétablir le micro"
+msgstr "mute or unmute the microphone"
+
+msgid "double-clic"
+msgstr "double click"
+
+msgid "débruitage"
+msgstr "denoise"
+
+msgid "en conversation · {}"
+msgstr "talking · {}"
+
+msgid "favoris"
+msgstr "favorites"
+
+msgid "fenêtre"
+msgstr "window"
+
+msgid "fermer"
+msgstr "close"
+
+msgid "fermer une fenêtre, un menu"
+msgstr "close a window, a menu"
+
+msgid "général"
+msgstr "general"
+
+msgid "installer et redémarrer"
+msgstr "install and restart"
+
+msgid "journal de diagnostic"
+msgstr "diagnostic log"
+
+msgid "latence {}"
+msgstr "latency {}"
+
+msgid "licence GPL-3.0"
+msgstr "GPL-3.0 license"
+
+msgid "micro coupé"
+msgstr "microphone muted"
+
+msgid "nom de cet ordinateur"
+msgstr "name of this computer"
+
+msgid "notes de version"
+msgstr "release notes"
+
+msgid "notification"
+msgstr "tray"
+
+msgid "ouvrir le dossier"
+msgstr "open the folder"
+
+msgid "ouvrir le journal"
+msgstr "open the log"
+
+msgid "page du projet"
+msgstr "project page"
+
+msgid "par défaut"
+msgstr "default"
+
+msgid "paramètres"
+msgstr "settings"
+
+msgid "plus tard"
+msgstr "later"
+
+msgid "quitte"
+msgstr "quits"
+
+msgid "quitter SpeakToMe"
+msgstr "quit SpeakToMe"
+
+msgid "raccourcis"
+msgstr "shortcuts"
+
+msgid "recherche…"
+msgstr "searching…"
+
+msgid "rejoindre"
+msgstr "join"
+
+msgid "retirer des favoris"
+msgstr "remove from favorites"
+
+msgid "réduite"
+msgstr "minimized"
+
+msgid "réseau"
+msgstr "network"
+
+msgid "se connecter"
+msgstr "connect"
+
+msgid "se connecter à l’ordinateur choisi"
+msgstr "connect to the selected computer"
+
+msgid "se connecter à un ordinateur de la liste"
+msgstr "connect to a computer in the list"
+
+msgid "se déconnecter"
+msgstr "disconnect"
+
+msgid "signaler un problème"
+msgstr "report a problem"
+
+msgid "son"
+msgstr "sound"
+
+msgid "veut te parler · rejoindre"
+msgstr "wants to talk · join"
+
+msgid "volume"
+msgstr "volume"
+
+msgid "vérifier maintenant"
+msgstr "check now"
+
+msgid "{} sur le réseau"
+msgstr "{} on the network"
+
+msgid "{} s’est connecté à toi. Rejoins-le : la voix passe aussitôt dans les deux sens."
+msgstr "{} connected to you. Join: the voice flows both ways right away."
+
+msgid "{} · connecté à toi, en attente"
+msgstr "{} · connected to you, waiting"
+
+msgid "« auto » suit la langue du système."
+msgstr "« auto » follows the system language."
+
+msgid "À l’ouverture de ta session."
+msgstr "When you log in."
+
+msgid "Échap"
+msgstr "Esc"
+
+msgid "Étoile sur un ordinateur pour le garder ici."
+msgstr "Star a computer to keep it here."
+
+msgid "à propos"
+msgstr "about"
+
+msgid "Micro stéréo : SpeakToMe garde son canal le plus fort au lieu de mélanger les deux, ce qui supprime l’écho et la voix métallique. Tu entends l’autre dans les deux oreilles."
+msgstr "Stereo microphone: SpeakToMe keeps its strongest channel instead of mixing both, which removes the echo and the metallic voice. You hear the other person in both ears."
