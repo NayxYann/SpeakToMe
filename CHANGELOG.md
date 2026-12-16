@@ -7,6 +7,15 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+### Ajouté
+
+- Bouton **⟳** en haut de la fenêtre : cherche une mise à jour tout de suite
+  (le résultat s'affiche dans la barre d'état, le bandeau réapparaît s'il y en
+  a une). Il tourne pendant la recherche, et s'allume quand une version est
+  disponible.
+- **Favoris pendant une connexion** : « ajouter aux favoris » en attente,
+  étoile à côté de « se déconnecter » en conversation.
+
 ## [0.2.0-alpha.1] — 2026-12-16 · Clair, sombre et sur mesure
 
 ### Ajouté
