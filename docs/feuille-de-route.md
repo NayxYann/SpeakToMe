@@ -35,6 +35,12 @@
 - [x] Favoris ajoutés ou retirés pendant une connexion.
 - [x] Connexion automatique : un favori connecté à nous est rejoint en priorité.
 
+## Publié — v0.3.1-alpha.1 « tout pareil »
+
+- [x] Petites coupures pendant qu'on parle corrigées (0.3.0).
+- [x] Même action, même bouton ; même élément, même visuel (comme LaunchMe 1.0.2).
+- [x] Nom sur le réseau rempli avec le nom de l'ordinateur au premier lancement.
+
 ## Ensuite
 
 - [ ] Retours sur du vrai matériel (Windows et Linux, micros stéréo, pare-feu).
