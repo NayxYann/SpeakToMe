@@ -10,6 +10,10 @@ export global Theme {
     // Thème sombre (sinon clair) : choisi par Rust (système, clair ou sombre).
     in-out property <bool> dark: true;
 
+    // Survol des boutons à la couleur d'accent (partout le même).
+    out property <color> accent-hover: root.accent.brighter(0.12);
+    // Fond assombri derrière les fenêtres.
+    out property <color> scrim: #000000a4;
     out property <color> on-accent: root.dark ? #0a0a0c : #ffffff;
     out property <color> bg: root.dark ? #0a0a0c : #f3f3f6;
     out property <color> panel: root.dark ? #0f0f12 : #ffffff;

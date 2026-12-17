@@ -8,7 +8,7 @@ import "../../../assets/fonts/JetBrainsMono-ExtraBold.ttf";
 import { Theme } from "theme.slint";
 import { Palette } from "std-widgets.slint";
 import { ColorUtil } from "colorpicker.slint";
-import { Panel, Btn, NavItem, Key, IconButton, Toggle, Choice, Slider, Select, Meter, Field } from "widgets.slint";
+import { Panel, Btn, MenuEntry, IconButton, Toggle, Choice, Slider, Select, Meter, TextField, Heading } from "widgets.slint";
 import { Icons, Icon } from "icons.slint";
 import { SettingsDialog, SettingsView } from "settings.slint";
 
@@ -99,17 +99,6 @@ component SideTitle inherits HorizontalLayout {
     Text { text: root.count; color: Theme.text-faint; font-size: 11px; vertical-alignment: center; }
 }
 
-// Titre d'une colonne du panneau « son » (« MICRO », « SORTIE »).
-component SoundTitle inherits HorizontalLayout {
-    in property <string> text;
-    in property <image> icon;
-    spacing: 8px;
-    height: 24px;
-    Icon { source: root.icon; size: 15px; color: Theme.accent; y: (parent.height - self.height) / 2; }
-    Text { text: root.text; color: Theme.text; font-size: 12px; font-weight: 700; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 1; }
-    @children
-}
-
 // Intitulé à gauche, valeur ou contrôle à droite, sur une ligne.
 component SoundLine inherits HorizontalLayout {
     in property <string> label;
@@ -139,6 +128,32 @@ component StateTile inherits Rectangle {
         color: root.tint;
         opacity: root.pulse && !Theme.reduce-motion ? 0.45 + 0.55 * abs(sin(animation-tick() / 1s * 120deg)) : 1;
     }
+}
+
+// ---- Une action = un seul bouton, le même dans tous les états ----
+
+// Couper / rétablir le micro (mêmes mots que la zone de notification).
+component MuteButton inherits Btn {
+    in property <bool> muted;
+    text: root.muted ? @tr("rétablir le micro") : @tr("couper le micro");
+    icon: root.muted ? Icons.mic-off : Icons.mic;
+    has-icon: true;
+    height: 38px;
+}
+
+// Se déconnecter.
+component DisconnectButton inherits Btn {
+    text: @tr("se déconnecter");
+    icon: Icons.phone-off;
+    has-icon: true;
+    height: 38px;
+}
+
+// Favori : étoile allumée (couleur d'accent) quand l'ordinateur est en favori.
+component FavoriteButton inherits IconButton {
+    icon: Icons.star;
+    width: 38px;
+    height: 38px;
 }
 
 export component AppWindow inherits Window {
@@ -196,7 +211,8 @@ export component AppWindow inherits Window {
     callback volume-changed(float);
     callback noise-toggled(bool);
     callback strength-changed(float);
-    in property <bool> devices-loading;
+    // Lecture des micros et sorties en cours (une seule à la fois).
+    in-out property <bool> devices-loading;
     callback boost-toggled(bool);
 
     // ---- thème (comme LaunchMe) : 0 système, 1 clair, 2 sombre ----
@@ -324,7 +340,7 @@ export component AppWindow inherits Window {
                     Rectangle { height: 8px; }
                     HorizontalLayout {
                         spacing: 6px;
-                        addr := Field {
+                        addr := TextField {
                             text <=> root.address-input;
                             placeholder: @tr("ajouter une adresse IP");
                             accepted(t) => { root.add-address(t); }
@@ -349,19 +365,11 @@ export component AppWindow inherits Window {
                         padding-right: 8px;
                         spacing: 8px;
                         Icon { source: Icons.monitor; size: 16px; color: Theme.text-muted; y: (parent.height - self.height) / 2; }
-                        Field {
-                            horizontal-stretch: 1;
-                            height: 32px;
+                        TextField {
                             y: (parent.height - self.height) / 2;
                             text <=> root.my-name;
                             placeholder: @tr("nom de cet ordinateur");
                             edited(t) => { root.name-edited(t); }
-                        }
-                        IconButton {
-                            icon: root.muted ? Icons.mic-off : Icons.mic;
-                            active: root.muted;
-                            y: (parent.height - self.height) / 2;
-                            clicked => { root.toggle-mute(); }
                         }
                         IconButton {
                             icon: Icons.refresh;
@@ -489,14 +497,10 @@ export component AppWindow inherits Window {
                                     font-size: 13px;
                                     clicked => { root.connect(root.selected-address); }
                                 }
-                                Btn {
-                                    text: root.selected-peer.favorite ? @tr("retirer des favoris") : @tr("ajouter aux favoris");
-                                    icon: root.selected-peer.favorite ? Icons.trash : Icons.star;
-                                    has-icon: true;
-                                    height: 38px;
+                                FavoriteButton {
+                                    active: root.selected-peer.favorite;
                                     clicked => { root.toggle-favorite(root.selected-address); }
                                 }
-                                Key { text: @tr("Entrée"); y: (parent.height - self.height) / 2; }
                             }
                         }
                     }
@@ -537,12 +541,10 @@ export component AppWindow inherits Window {
                             HorizontalLayout {
                                 spacing: 10px;
                                 alignment: start;
-                                Btn { text: @tr("se déconnecter"); icon: Icons.phone-off; has-icon: true; height: 38px; clicked => { root.disconnect(); } }
-                                Btn {
-                                    text: root.call-favorite ? @tr("retirer des favoris") : @tr("ajouter aux favoris");
-                                    icon: root.call-favorite ? Icons.trash : Icons.star;
-                                    has-icon: true;
-                                    height: 38px;
+                                MuteButton { muted: root.muted; clicked => { root.toggle-mute(); } }
+                                DisconnectButton { clicked => { root.disconnect(); } }
+                                FavoriteButton {
+                                    active: root.call-favorite;
                                     clicked => { root.toggle-favorite(root.call-address); }
                                 }
                             }
@@ -595,21 +597,10 @@ export component AppWindow inherits Window {
                             HorizontalLayout {
                                 spacing: 10px;
                                 alignment: start;
-                                Btn {
-                                    text: root.muted ? @tr("micro coupé") : @tr("couper le micro");
-                                    icon: root.muted ? Icons.mic-off : Icons.mic;
-                                    has-icon: true;
-                                    primary: root.muted;
-                                    height: 38px;
-                                    clicked => { root.toggle-mute(); }
-                                }
-                                Btn { text: @tr("se déconnecter"); icon: Icons.phone-off; has-icon: true; danger: true; height: 38px; clicked => { root.disconnect(); } }
-                                // Étoile pleine d'accent : déjà en favori (clic : retirer).
-                                IconButton {
-                                    icon: Icons.star;
+                                MuteButton { muted: root.muted; clicked => { root.toggle-mute(); } }
+                                DisconnectButton { clicked => { root.disconnect(); } }
+                                FavoriteButton {
                                     active: root.call-favorite;
-                                    width: 38px;
-                                    height: 38px;
                                     clicked => { root.toggle-favorite(root.call-address); }
                                 }
                             }
@@ -629,11 +620,12 @@ export component AppWindow inherits Window {
                         VerticalLayout {
                             horizontal-stretch: 1;
                             spacing: 8px;
-                            SoundTitle { text: @tr("MICRO"); icon: Icons.mic; }
+                            Heading { text: @tr("MICRO"); }
                             Select {
                                 options: root.inputs;
                                 selected: root.input-index;
-                                placeholder: @tr("par défaut");
+                                placeholder: @tr("par défaut du système");
+                                opened => { root.refresh-devices(); }
                                 chosen(i) => { root.input-chosen(i); }
                             }
                             Meter { level: root.mic-level; muted: root.muted; }
@@ -659,35 +651,12 @@ export component AppWindow inherits Window {
                         VerticalLayout {
                             horizontal-stretch: 1;
                             spacing: 8px;
-                            SoundTitle {
-                                text: @tr("SORTIE");
-                                icon: Icons.headphones;
-                                // Relire la liste des micros et des sorties.
-                                Rectangle {
-                                    width: 24px;
-                                    height: 24px;
-                                    border-radius: Theme.small-radius;
-                                    background: rd.has-hover ? Theme.hover : transparent;
-                                    Icon {
-                                        source: Icons.refresh;
-                                        size: 14px;
-                                        color: rd.has-hover ? Theme.text : Theme.text-muted;
-                                        rotation: root.devices-loading && !Theme.reduce-motion ? mod(animation-tick() / 1ms, 800) / 800 * 360deg : 0deg;
-                                    }
-                                    rd := TouchArea { mouse-cursor: pointer; enabled: !root.devices-loading; clicked => { root.refresh-devices(); } }
-                                }
-                                Text {
-                                    text: @tr("actualiser");
-                                    color: Theme.text-muted;
-                                    font-size: 11px;
-                                    vertical-alignment: center;
-                                    TouchArea { mouse-cursor: pointer; enabled: !root.devices-loading; clicked => { root.refresh-devices(); } }
-                                }
-                            }
+                            Heading { text: @tr("SORTIE"); }
                             Select {
                                 options: root.outputs;
                                 selected: root.output-index;
-                                placeholder: @tr("par défaut");
+                                placeholder: @tr("par défaut du système");
+                                opened => { root.refresh-devices(); }
                                 chosen(i) => { root.output-chosen(i); }
                             }
                             Meter { level: root.out-level; }
@@ -763,11 +732,11 @@ export component AppWindow inherits Window {
         menu-layout := VerticalLayout {
             padding: 6px;
             spacing: 2px;
-            NavItem { text: @tr("paramètres"); icon: Icons.settings; has-icon: true; icon-color: Theme.accent; count: "ctrl ,"; clicked => { root.menu-open = false; root.settings-section = 0; root.open-settings(); } }
-            NavItem { text: @tr("journal de diagnostic"); icon: Icons.file; has-icon: true; clicked => { root.menu-open = false; root.open-log(); } }
-            NavItem { text: @tr("à propos"); icon: Icons.info; has-icon: true; clicked => { root.menu-open = false; root.settings-section = 4; root.open-settings(); } }
+            MenuEntry { text: @tr("paramètres"); icon: Icons.settings; icon-color: Theme.accent; hint: "ctrl ,"; clicked => { root.menu-open = false; root.settings-section = 0; root.open-settings(); } }
+            MenuEntry { text: @tr("journal de diagnostic"); icon: Icons.file; clicked => { root.menu-open = false; root.open-log(); } }
+            MenuEntry { text: @tr("à propos"); icon: Icons.info; clicked => { root.menu-open = false; root.settings-section = 4; root.open-settings(); } }
             Rectangle { height: 1px; background: Theme.border; }
-            NavItem { text: @tr("quitter SpeakToMe"); icon: Icons.power; has-icon: true; icon-color: Theme.danger; clicked => { root.menu-open = false; root.quit(); } }
+            MenuEntry { text: @tr("quitter SpeakToMe"); icon: Icons.power; danger: true; clicked => { root.menu-open = false; root.quit(); } }
         }
     }
 
