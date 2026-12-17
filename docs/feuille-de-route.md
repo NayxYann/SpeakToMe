@@ -41,6 +41,11 @@
 - [x] Même action, même bouton ; même élément, même visuel (comme LaunchMe 1.0.2).
 - [x] Nom sur le réseau rempli avec le nom de l'ordinateur au premier lancement.
 
+## Publié — v0.3.2-alpha.1 « icône du bureau »
+
+- [x] Une mise à jour ne recrée plus une icône du bureau supprimée.
+- [x] Release plus rapide (cache, installeur vérifié à part).
+
 ## Ensuite
 
 - [ ] Retours sur du vrai matériel (Windows et Linux, micros stéréo, pare-feu).

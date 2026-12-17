@@ -7,11 +7,18 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+## [0.3.2-alpha.1] — 2026-12-17 · Icône du bureau
+
 ### Corrigé
 
 - **Icône du bureau** : si tu l'avais demandée à l'installation puis
   supprimée, elle revenait à chaque mise à jour. Une mise à jour ne la recrée
   plus ; elle garde celle qui est encore là. Vérifié par la CI sous Windows.
+
+### Modifié
+
+- Publication plus rapide : la compilation de la release réutilise le cache,
+  et le script de l'installeur est vérifié dans un job à part (comme LaunchMe).
 
 ## [0.3.1-alpha.1] — 2026-12-17 · Tout pareil
 
