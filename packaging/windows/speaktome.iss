@@ -55,12 +55,37 @@ Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignor
 
 [Icons]
 Name: "{autoprograms}\SpeakToMe"; Filename: "{app}\speaktome.exe"
-Name: "{autodesktop}\SpeakToMe"; Filename: "{app}\speaktome.exe"; Tasks: desktopicon
+; Mise à jour (installation silencieuse lancée par SpeakToMe) : Inno Setup
+; reprend les choix de la première installation. Sans le « Check », une icône
+; du bureau supprimée revenait à chaque mise à jour.
+Name: "{autodesktop}\SpeakToMe"; Filename: "{app}\speaktome.exe"; Tasks: desktopicon; Check: DesktopIconWanted
 
 [Registry]
 ; Démarrage avec le système : la valeur est créée par SpeakToMe (Paramètres) ;
 ; la désinstallation la retire.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "SpeakToMe"; Flags: uninsdeletevalue dontcreatekey
+
+[Code]
+var
+  WasInstalled: Boolean;
+
+// SpeakToMe déjà installé : c'est une mise à jour (clé lue avant d'installer).
+function InitializeSetup(): Boolean;
+begin
+  // Installation pour l'utilisateur (HKCU) ou pour tous (HKLM).
+  WasInstalled :=
+    RegKeyExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B7E3A1D4-5C2F-4E8B-9D61-3A7F0C2E9B55}_is1') or
+    RegKeyExists(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B7E3A1D4-5C2F-4E8B-9D61-3A7F0C2E9B55}_is1');
+  Result := True;
+end;
+
+// Icône du bureau : à la première installation, si elle est cochée ; à la
+// main (assistant), selon la case ; pendant une mise à jour silencieuse,
+// seulement si elle est encore là.
+function DesktopIconWanted(): Boolean;
+begin
+  Result := (not WizardSilent) or (not WasInstalled) or FileExists(ExpandConstant('{autodesktop}\SpeakToMe.lnk'));
+end;
 
 [Run]
 ; Pas de « skipifsilent » : après une mise à jour silencieuse, SpeakToMe redémarre tout seul.

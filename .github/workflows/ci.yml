@@ -76,6 +76,45 @@ jobs:
           if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'PLANTAGE' -Quiet)) { Write-Error 'plantage au démarrage'; exit 1 }
           Stop-Process -Id $p.Id -Force
 
+  # Script de l'installeur, sans compiler SpeakToMe (comme LaunchMe) : une
+  # erreur se voit avant la fusion. Puis installation réelle et mises à jour
+  # silencieuses : une icône du bureau supprimée ne doit pas revenir.
+  installeur:
+    name: Script de l'installeur
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Compilation du script
+        shell: pwsh
+        run: |
+          # Petit programme Windows en guise de SpeakToMe : l'installeur le lance à la fin.
+          New-Item -ItemType Directory -Force target\release | Out-Null
+          Copy-Item "$env:WINDIR\System32\whoami.exe" target\release\speaktome.exe
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=0.0.0-ci" "/DNumVersion=0.0.0.0" packaging\windows\speaktome.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Icône du bureau après une mise à jour
+        shell: pwsh
+        run: |
+          $setup = 'dist\SpeakToMe-0.0.0-ci-windows-setup.exe'
+          $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'SpeakToMe.lnk'
+          function Install($mode) {
+            $p = Start-Process -FilePath $setup -ArgumentList (@('/SUPPRESSMSGBOXES', '/NORESTART') + $mode) -PassThru -Wait
+            if ($p.ExitCode -ne 0) { Write-Error "installation : code $($p.ExitCode)"; exit 1 }
+          }
+          # 1. Première installation, icône du bureau demandée.
+          Install @('/VERYSILENT', '/MERGETASKS=desktopicon')
+          if (-not (Test-Path $icon)) { Write-Error "icône absente après l'installation"; exit 1 }
+          # 2. Mise à jour (mêmes options que SpeakToMe) : l'icône reste.
+          Install @('/SILENT', '/CLOSEAPPLICATIONS')
+          if (-not (Test-Path $icon)) { Write-Error "icône perdue par la mise à jour"; exit 1 }
+          # 3. Icône supprimée, puis mise à jour : elle ne revient pas.
+          Remove-Item $icon
+          Install @('/SILENT', '/CLOSEAPPLICATIONS')
+          if (Test-Path $icon) { Write-Error "la mise à jour a recréé l'icône du bureau"; exit 1 }
+          Write-Output "icône du bureau : comportement correct"
+
   dependances:
     name: Audit des dépendances
     runs-on: ubuntu-latest
