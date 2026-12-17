@@ -52,6 +52,10 @@
 - [x] Limiteur doux à la place de la coupure nette (200 %).
 - [x] Réception en priorité élevée sous Windows.
 
+## Publié — v0.3.4-alpha.1 « équilibré »
+
+- [x] Débruitage « équilibré » (65 %) par défaut.
+
 ## Ensuite
 
 - [ ] Retours sur du vrai matériel (Windows et Linux, micros stéréo, pare-feu).

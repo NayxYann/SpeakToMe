@@ -30,7 +30,7 @@ pub struct Config {
     pub allow_boost: bool,
     pub muted: bool,
     pub noise: bool,
-    /// Intensité du débruitage, 0 à 1.
+    /// Intensité du débruitage, 0 à 1 (« équilibré » par défaut).
     pub noise_strength: f32,
     pub favorites: Vec<Favorite>,
     /// Se connecter au premier favori présent au démarrage.
@@ -55,6 +55,12 @@ pub struct Config {
     pub window: Option<(f32, f32)>,
 }
 
+/// Débruitage « équilibré » (65 %), le préréglage du milieu.
+pub const NOISE_DEFAULT: f32 = 0.65;
+/// Ancienne valeur par défaut (jusqu'à 0.3.3) : jamais choisie par un
+/// préréglage, elle est remplacée par « équilibré » au chargement.
+const NOISE_OLD_DEFAULT: f32 = 0.8;
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -65,7 +71,7 @@ impl Default for Config {
             allow_boost: false,
             muted: false,
             noise: true,
-            noise_strength: 0.8,
+            noise_strength: NOISE_DEFAULT,
             favorites: Vec::new(),
             autoconnect: false,
             start_mode: 0,
@@ -89,7 +95,12 @@ impl Config {
             return Self::default();
         };
         match serde_json::from_str::<Config>(&text) {
-            Ok(c) => c.sanitized(),
+            Ok(mut c) => {
+                if c.noise_strength == NOISE_OLD_DEFAULT {
+                    c.noise_strength = NOISE_DEFAULT;
+                }
+                c.sanitized()
+            }
             Err(e) => {
                 log::warn!("réglages illisibles, valeurs par défaut : {e}");
                 // On garde une copie du fichier abîmé pour le diagnostic.
@@ -107,7 +118,7 @@ impl Config {
         }
         self.volume = self.volume.clamp(0.0, max);
         if !self.noise_strength.is_finite() {
-            self.noise_strength = 0.8;
+            self.noise_strength = NOISE_DEFAULT;
         }
         self.noise_strength = self.noise_strength.clamp(0.0, 1.0);
         self.start_mode = self.start_mode.min(2);
@@ -203,6 +214,17 @@ pub fn host_name() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn debruitage_equilibre_par_defaut_et_ancien_80_remplace() {
+        assert_eq!(Config::default().noise_strength, 0.65);
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("config.json");
+        std::fs::write(&p, r#"{"noise_strength":0.8}"#).unwrap();
+        assert_eq!(Config::load(&p).noise_strength, 0.65);
+        std::fs::write(&p, r#"{"noise_strength":0.9}"#).unwrap();
+        assert_eq!(Config::load(&p).noise_strength, 0.9, "choix gardé");
+    }
 
     #[test]
     fn aller_retour_et_defauts() {
