@@ -154,11 +154,7 @@ msgstr "Received volume up to 200 %"
 msgid "Zone de notification indisponible sur ce système."
 msgstr "System tray unavailable on this system."
 
-msgid "actualiser"
-msgstr "refresh"
 
-msgid "ajouter aux favoris"
-msgstr "add to favorites"
 
 msgid "ajouter une adresse IP"
 msgstr "add an IP address"
@@ -235,8 +231,6 @@ msgstr "latency {}"
 msgid "licence GPL-3.0"
 msgstr "GPL-3.0 license"
 
-msgid "micro coupé"
-msgstr "microphone muted"
 
 msgid "nom de cet ordinateur"
 msgstr "name of this computer"
@@ -256,8 +250,6 @@ msgstr "open the log"
 msgid "page du projet"
 msgstr "project page"
 
-msgid "par défaut"
-msgstr "default"
 
 msgid "paramètres"
 msgstr "settings"
@@ -278,8 +270,6 @@ msgstr "shortcuts"
 msgid "rejoindre"
 msgstr "join"
 
-msgid "retirer des favoris"
-msgstr "remove from favorites"
 
 msgid "réduite"
 msgstr "minimized"
@@ -377,3 +367,9 @@ msgstr "« system » follows the light / dark setting of Windows or the Linux de
 
 msgid "équilibré"
 msgstr "balanced"
+
+msgid "par défaut du système"
+msgstr "system default"
+
+msgid "rétablir le micro"
+msgstr "unmute the microphone"

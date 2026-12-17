@@ -45,6 +45,11 @@ messages de commit et documentation **en français**.
 - Textes de l'interface : `@tr("texte en français")` dans les `.slint`, puis
   la traduction dans `speaktome.po` (test `tests/traductions.rs`). Côté Rust :
   `tr()` de `i18n.rs` (test dans le même fichier).
+- **Un élément = un visuel** (comme LaunchMe 1.0.2) : réutiliser les briques
+  de `ui/widgets.slint` (`Btn`, `IconButton`, `Toggle`, `TextField`, `Swatch`,
+  `MenuEntry`, `Theme.scrim`) et, pour une action, son composant de `app.slint`
+  (`MuteButton`, `DisconnectButton`, `FavoriteButton`). Jamais de bouton fait
+  main ni de couleur codée en dur. Une même icône = une même action.
 - Icônes : Lucide (`assets/icons/ui`, traits blancs), déclarées dans `ui/icons.slint`.
 - Vérifier l'interface : `cargo run -p speaktome -- --demo` (ou `--demo=talking`,
   `--demo=waiting`, `--demo=settings`) : ordinateurs fictifs, pas de réseau.

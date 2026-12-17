@@ -1,7 +1,7 @@
 // Fenêtre des paramètres : enregistrement immédiat, pas de bouton « valider ».
 
 import { Theme } from "theme.slint";
-import { Btn, NavItem, Key, Toggle, Choice, Row, Heading, LinkText } from "widgets.slint";
+import { Btn, NavItem, Key, Toggle, Choice, Row, Heading, LinkText, Swatch } from "widgets.slint";
 import { Icons, Icon } from "icons.slint";
 import { ColorPicker, CustomSwatch } from "colorpicker.slint";
 
@@ -64,7 +64,7 @@ export component SettingsDialog inherits Rectangle {
 
     // Fond assombri : un clic hors de la fenêtre la ferme.
     Rectangle {
-        background: #000000a0;
+        background: Theme.scrim;
         TouchArea { clicked => { root.close(); } }
     }
 
@@ -215,17 +215,12 @@ export component SettingsDialog inherits Rectangle {
                             hint: @tr("Une couleur proposée, ou la tienne (pastille arc-en-ciel).");
                             HorizontalLayout {
                                 spacing: 8px;
-                                for c[i] in [#a78bfa, #60a5fa, #4ade80, #fbbf24, #f472b6, #f87171]: Rectangle {
-                                    width: 26px;
-                                    height: 26px;
-                                    border-radius: 13px;
-                                    background: c;
-                                    border-width: root.s.accent == i ? 3px : 0;
-                                    border-color: Theme.text;
-                                    TouchArea { mouse-cursor: pointer; clicked => { root.picker-open = false; root.changed("accent", i); } }
+                                for c[i] in [#a78bfa, #60a5fa, #4ade80, #fbbf24, #f472b6, #f87171]: Swatch {
+                                    tint: c;
+                                    selected: root.s.accent == i;
+                                    clicked => { root.picker-open = false; root.changed("accent", i); }
                                 }
                                 CustomSwatch {
-                                    size: 26px;
                                     selected: root.s.accent >= 6;
                                     value: Theme.accent-base;
                                     clicked => {

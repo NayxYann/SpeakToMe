@@ -7,6 +7,26 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+### Modifié
+
+- **Même action, même bouton**, comme LaunchMe 1.0.2 :
+  - « couper le micro / rétablir le micro », « se déconnecter » et l'étoile
+    des favoris sont les mêmes boutons, au même endroit, en attente comme en
+    conversation (« se déconnecter » n'est plus rouge dans un cas et gris dans
+    l'autre ; l'étoile remplace « ajouter / retirer des favoris ») ;
+  - les mots du micro sont ceux de la zone de notification ;
+  - le bouton micro de la barre du haut est retiré (il est dans « connexion »).
+- **Même élément, même visuel**, repris de LaunchMe 1.0.2 : un seul champ de
+  saisie (nom, adresse IP, code couleur), une seule pastille de couleur, une
+  seule entrée de menu (menu ☰ et listes des micros et sorties, « quitter » en
+  rouge), le même fond assombri derrière les paramètres, un vrai bouton « ok »
+  dans le sélecteur de couleur.
+- Un seul ⟳ (mises à jour) : la liste des micros et des sorties se relit
+  toute seule à l'ouverture de la liste.
+- « MICRO » et « SORTIE » ont le même titre que les sections des paramètres.
+- Le raccourci « Entrée » n'est plus affiché sous un seul des états (tous les
+  raccourcis sont dans Paramètres › Raccourcis).
+
 ## [0.3.0-alpha.1] — 2026-12-16 · Favoris en priorité
 
 ### Ajouté

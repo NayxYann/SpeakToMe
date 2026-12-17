@@ -531,7 +531,15 @@ fn semver_is_release(v: &str) -> bool {
 
 /// Liste des micros et sorties, lue hors du fil de l'interface.
 fn load_devices() {
-    with_ui(|ui, _| ui.set_devices_loading(true));
+    // Liste relue à chaque ouverture : une seule lecture à la fois.
+    let mut busy = false;
+    with_ui(|ui, _| {
+        busy = ui.get_devices_loading();
+        ui.set_devices_loading(true);
+    });
+    if busy {
+        return;
+    }
     std::thread::spawn(|| {
         let (inputs, outputs) = engine::list_devices();
         log::info!("{} micros, {} sorties", inputs.len(), outputs.len());

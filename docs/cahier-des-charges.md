@@ -106,11 +106,15 @@ Structure du code :
   comme LaunchMe 1.0 (toutes les couleurs passent par `Theme`).
 - Barre de gauche : *réseau* (invitations d'abord, puis ordinateurs présents),
   *favoris* (présent / absent), champ « ajouter une adresse IP ».
-- À droite : *ce pc* (nom sur le réseau, micro coupé, menu ☰ comme LaunchMe :
-  paramètres, journal, à propos, quitter),
+- À droite : *ce pc* (nom sur le réseau, ⟳ mises à jour, menu ☰ comme
+  LaunchMe : paramètres, journal, à propos, quitter),
   *connexion* / *conversation* (selon l'état), *son* (micro, sortie, vumètres,
   débruitage avec préréglages faible 30 % / équilibré 65 % / fort 90 %,
-  volume et « jusqu'à 200 % », « actualiser » à côté du titre « sortie »).
+  volume et « jusqu'à 200 % » ; listes relues à l'ouverture).
+- **Un élément = un visuel** (règle de LaunchMe 1.0.2) : une action a un seul
+  bouton, le même dans tous les états (micro, se déconnecter, étoile des
+  favoris) ; un seul champ, une seule pastille, une seule entrée de menu, un
+  seul fond assombri ; le rouge seulement dans un menu, pour quitter ou retirer.
 - Barre d'état : message, « chiffré », nombre d'ordinateurs, version.
 - Paramètres : général (démarrage, fenêtre ✕, langue, mises à jour), connexion
   et son, apparence, raccourcis, à propos. Enregistrement immédiat.

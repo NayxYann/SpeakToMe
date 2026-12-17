@@ -1,8 +1,9 @@
 // Couleur libre : pastille arc-en-ciel et sélecteur (carré saturation /
-// luminosité, barre de teinte, code hexadécimal). Utilisé pour
+// luminosité, barre de teinte, code hexadécimal). Utilisé partout où une
 // couleur se choisit : accent du thème.
 
 import { Theme } from "theme.slint";
+import { Btn, TextField } from "widgets.slint";
 
 // Conversions faites par Rust (lecture et écriture du code « #rrggbb »).
 export global ColorUtil {
@@ -144,48 +145,27 @@ export component ColorPicker inherits Rectangle {
         HorizontalLayout {
             spacing: 8px;
             Rectangle {
-                width: 30px;
-                height: 30px;
-                border-radius: 4px;
+                width: 34px;
+                height: 34px;
+                border-radius: Theme.small-radius;
                 background: root.value;
                 border-width: 1px;
                 border-color: Theme.border-strong;
             }
-            Rectangle {
-                height: 30px;
-                horizontal-stretch: 1;
-                border-radius: 4px;
-                background: Theme.field;
-                border-width: 1px;
-                border-color: hex.has-focus ? Theme.accent : Theme.border;
-                hex := TextInput {
-                    x: 8px;
-                    width: parent.width - 16px;
-                    color: Theme.text;
-                    font-size: 12px;
-                    vertical-alignment: center;
-                    single-line: true;
-                    // Code valide : appliqué dès qu'il est complet.
-                    edited => {
-                        if (ColorUtil.parse(self.text).alpha > 0) {
-                            root.value = ColorUtil.parse(self.text);
-                            root.hue = root.value.to-hsv().hue;
-                            root.sat = root.value.to-hsv().saturation;
-                            root.val = root.value.to-hsv().value;
-                            root.changed(root.value);
-                        }
+            hex := TextField {
+                // Code valide : appliqué dès qu'il est complet.
+                edited(t) => {
+                    if (ColorUtil.parse(t).alpha > 0) {
+                        root.value = ColorUtil.parse(t);
+                        root.hue = root.value.to-hsv().hue;
+                        root.sat = root.value.to-hsv().saturation;
+                        root.val = root.value.to-hsv().value;
+                        root.changed(root.value);
                     }
-                    accepted => { root.done(); }
                 }
+                accepted => { root.done(); }
             }
-            Rectangle {
-                width: ok-label.preferred-width + 20px;
-                height: 30px;
-                border-radius: 4px;
-                background: ok-ta.has-hover ? Theme.accent.brighter(0.15) : Theme.accent;
-                ok-label := Text { text: @tr("ok"); color: Theme.on-accent; font-weight: 800; font-size: 12px; }
-                ok-ta := TouchArea { mouse-cursor: pointer; clicked => { root.done(); } }
-            }
+            Btn { text: @tr("ok"); primary: true; height: 34px; font-size: 12px; clicked => { root.done(); } }
         }
     }
 }

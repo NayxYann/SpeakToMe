@@ -1,5 +1,6 @@
-// Briques de base : panneau étiqueté, boutons, interrupteurs, curseurs,
-// listes déroulantes, vumètres. Style repris de LaunchMe.
+// Briques de base, reprises de LaunchMe 1.0.2 : un seul visuel par élément
+// (bouton, interrupteur, champ, pastille, entrée de menu). Puis les éléments
+// propres à SpeakToMe : segments, curseur, liste déroulante, vumètre.
 
 import { Theme } from "theme.slint";
 import { Icon, Icons } from "icons.slint";
@@ -36,8 +37,6 @@ export component Btn inherits Rectangle {
     in property <image> icon;
     in property <bool> has-icon: false;
     in property <bool> primary: false;
-    // Rouge (raccrocher, refuser).
-    in property <bool> danger: false;
     in property <bool> enabled: true;
     in property <length> font-size: 13px;
     callback clicked();
@@ -45,9 +44,9 @@ export component Btn inherits Rectangle {
     min-width: content.preferred-width + 28px;
     height: 36px;
     border-radius: Theme.small-radius;
-    background: root.danger ? (touch.has-hover ? #f87171 : #ef4444) : root.primary ? (touch.has-hover ? Theme.accent.brighter(10%) : Theme.accent) : (touch.has-hover ? Theme.hover : transparent);
-    border-width: root.primary || root.danger ? 0 : 1px;
-    border-color: Theme.border;
+    background: root.primary ? (touch.has-hover ? Theme.accent-hover : Theme.accent) : (touch.has-hover ? Theme.hover : transparent);
+    border-width: root.primary ? 0 : 1px;
+    border-color: Theme.border-strong;
     opacity: root.enabled ? 1 : 0.5;
 
     content := HorizontalLayout {
@@ -56,14 +55,14 @@ export component Btn inherits Rectangle {
         if root.has-icon: Icon {
             source: root.icon;
             size: root.font-size + 2px;
-            color: root.danger ? #ffffff : root.primary ? Theme.on-accent : Theme.text-soft;
+            color: root.primary ? Theme.on-accent : Theme.text-soft;
             y: (parent.height - self.height) / 2;
         }
         Text {
             text: root.text;
             font-size: root.font-size;
-            font-weight: root.primary || root.danger ? 800 : 400;
-            color: root.danger ? #ffffff : root.primary ? Theme.on-accent : Theme.text-soft;
+            font-weight: root.primary ? 800 : 400;
+            color: root.primary ? Theme.on-accent : Theme.text-soft;
             vertical-alignment: center;
         }
     }
@@ -87,34 +86,38 @@ export component NavItem inherits Rectangle {
     in property <bool> hash: true;
     // Glisser-déposer pour réordonner (sources) et clic droit (menu).
     in property <bool> draggable: false;
+    // Décalage quand une autre ligne glisse par-dessus (place libérée ou prise).
+    in property <length> shift;
+    property <bool> shifting: root.shift != 0;
     in property <length> drag-offset: 0px;
     callback clicked();
     callback drag-moved(length);
     callback drag-ended(length);
+    callback drag-cancelled();
     callback context-requested(length, length);
 
     height: 34px;
     border-radius: Theme.small-radius;
-    background: root.drag-offset != 0 ? transparent : (root.active ? Theme.selected : (touch.has-hover ? Theme.hover : transparent));
 
-    // Pendant un glisser, une copie de la ligne suit la souris.
-    if root.drag-offset != 0: Rectangle {
-        y: root.drag-offset;
+    // Fond de la ligne (décalé avec elle quand une autre ligne passe).
+    Rectangle {
+        y: root.shift;
         border-radius: Theme.small-radius;
-        background: Theme.selected;
-        border-width: 1px;
-        border-color: Theme.accent;
-        opacity: 0.9;
+        background: root.drag-offset != 0 ? transparent : (root.active ? Theme.selected : (touch.has-hover && !root.shifting ? Theme.hover : transparent));
     }
 
-    if root.active: Rectangle {
+    if root.active && root.drag-offset == 0: Rectangle {
         x: 0;
+        y: root.shift;
         width: 2px;
         background: Theme.accent;
     }
 
+    // Pendant son propre glisser, la ligne s'efface : la barre dessine une
+    // copie qui suit la souris, au-dessus des autres lignes.
     HorizontalLayout {
-        y: root.drag-offset;
+        y: root.shift;
+        opacity: root.drag-offset != 0 ? 0 : 1;
         padding-left: 10px;
         padding-right: 10px;
         spacing: 10px;
@@ -159,7 +162,15 @@ export component NavItem inherits Rectangle {
         moved => {
             if (root.draggable && self.pressed) { root.drag-moved(self.mouse-y - self.pressed-y); }
         }
+        // Relâché hors de la fenêtre, fenêtre quittée… : le glisser est annulé
+        // (sinon la ligne resterait décalée).
+        changed pressed => {
+            if (!self.pressed && root.drag-offset != 0) { root.drag-cancelled(); }
+        }
         pointer-event(e) => {
+            if (e.kind == PointerEventKind.cancel && root.drag-offset != 0) {
+                root.drag-cancelled();
+            }
             if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
                 root.context-requested(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
             }
@@ -241,7 +252,7 @@ export component IconButton inherits Rectangle {
     height: 36px;
     border-radius: Theme.small-radius;
     border-width: 1px;
-    border-color: root.active ? Theme.accent : Theme.border;
+    border-color: root.active ? Theme.accent : Theme.border-strong;
     background: touch.has-hover ? Theme.hover : transparent;
     Icon {
         source: root.icon;
@@ -255,7 +266,7 @@ export component IconButton inherits Rectangle {
     }
 }
 
-// Interrupteur.
+// Interrupteur : le seul de l'appli.
 export component Toggle inherits Rectangle {
     in property <bool> on;
     in property <bool> enabled: true;
@@ -281,6 +292,84 @@ export component Toggle inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.toggled(!root.on); }
     }
+}
+
+// Champ de saisie d'une ligne : le seul de l'appli (nom, adresse IP, code couleur).
+export component TextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> password;
+    callback edited(string);
+    callback accepted(string);
+    out property <bool> has-focus: input.has-focus;
+    public function set-text(t: string) { input.text = t; }
+    height: 34px;
+    horizontal-stretch: 1;
+    border-radius: Theme.small-radius;
+    background: Theme.field;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.border;
+    input := TextInput {
+        x: 10px;
+        width: parent.width - 20px;
+        text <=> root.text;
+        input-type: root.password ? InputType.password : InputType.text;
+        color: Theme.text;
+        font-size: 12px;
+        vertical-alignment: center;
+        single-line: true;
+        edited => { root.edited(self.text); }
+        accepted => { root.accepted(self.text); }
+    }
+    if root.text == "": Text {
+        x: 10px;
+        text: root.placeholder;
+        color: Theme.text-faint;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+}
+
+// Pastille de couleur (accent) : la seule de l'appli.
+export component Swatch inherits Rectangle {
+    in property <color> tint;
+    in property <bool> selected;
+    callback clicked();
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    background: root.tint;
+    border-width: root.selected ? 2px : 0px;
+    border-color: Theme.text;
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Entrée de menu (menu ☰, listes déroulantes) : la seule de l'appli. Icône colorée au besoin ; texte rouge seulement pour
+// une action qui retire ou quitte.
+export component MenuEntry inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: true;
+    in property <color> icon-color: Theme.text-soft;
+    in property <bool> danger;
+    // Raccourci ou détail, à droite.
+    in property <string> hint;
+    // Option choisie (menu de tri).
+    in property <bool> active;
+    callback clicked();
+    height: 34px;
+    border-radius: Theme.small-radius;
+    background: root.active ? Theme.selected : (t.has-hover ? Theme.hover : transparent);
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        if root.has-icon: Icon { source: root.icon; size: 15px; color: root.danger ? Theme.danger : root.icon-color; y: (parent.height - self.height) / 2; }
+        Text { text: root.text; color: root.danger ? Theme.danger : (root.active ? Theme.accent : Theme.text); font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+        if root.hint != "": Text { text: root.hint; color: Theme.text-muted; font-size: 11px; vertical-alignment: center; }
+        if root.active: Icon { source: Icons.check; size: 14px; color: Theme.accent; y: (parent.height - self.height) / 2; }
+    }
+    t := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 // Choix parmi quelques options, en segments.
@@ -365,14 +454,14 @@ export component Slider inherits Rectangle {
     }
 }
 
-// Liste déroulante (micro, sortie).
+// Liste déroulante (micro, sortie). Ses choix sont les entrées de menu de
+// l'appli (comme le menu ☰). `opened` : la liste s'ouvre (pour la relire).
 export component Select inherits Rectangle {
     in property <[string]> options;
     in property <int> selected: -1;
     in property <string> placeholder;
-    in property <image> icon;
-    in property <bool> has-icon: false;
     callback chosen(int);
+    callback opened();
     height: 36px;
     min-width: 160px;
     border-radius: Theme.small-radius;
@@ -383,10 +472,9 @@ export component Select inherits Rectangle {
         padding-left: 10px;
         padding-right: 10px;
         spacing: 9px;
-        if root.has-icon: Icon { source: root.icon; size: 15px; color: Theme.text-muted; y: (parent.height - self.height) / 2; }
         Text {
             text: root.selected >= 0 && root.selected < root.options.length ? root.options[root.selected] : root.placeholder;
-            color: root.selected >= 0 ? Theme.text : Theme.text-muted;
+            color: Theme.text;
             font-size: 12px;
             vertical-alignment: center;
             overflow: elide;
@@ -396,13 +484,16 @@ export component Select inherits Rectangle {
     }
     ta := TouchArea {
         mouse-cursor: pointer;
-        clicked => { popup.show(); }
+        clicked => {
+            root.opened();
+            popup.show();
+        }
     }
     popup := PopupWindow {
         x: 0;
         y: root.height + 4px;
         width: root.width;
-        height: min(root.options.length * 32px + 10px, 280px);
+        height: min(root.options.length * 36px + 12px, 290px);
         Rectangle {
             border-radius: Theme.radius;
             background: Theme.popup;
@@ -412,32 +503,18 @@ export component Select inherits Rectangle {
             drop-shadow-offset-y: 12px;
             drop-shadow-color: #00000099;
             Flickable {
-                x: 5px;
-                y: 5px;
-                width: parent.width - 10px;
-                height: parent.height - 10px;
-                content-height: root.options.length * 32px;
-                for o[i] in root.options: Rectangle {
-                    y: i * 32px;
-                    height: 32px;
-                    border-radius: Theme.small-radius;
-                    background: i == root.selected ? Theme.selected : (opt.has-hover ? Theme.hover : transparent);
-                    HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 10px;
-                        spacing: 8px;
-                        Text {
-                            text: o;
-                            color: i == root.selected ? Theme.text : Theme.text-soft;
-                            font-size: 12px;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                        }
-                        if i == root.selected: Icon { source: Icons.check; size: 13px; color: Theme.accent; y: (parent.height - self.height) / 2; }
-                    }
-                    opt := TouchArea {
-                        mouse-cursor: pointer;
+                x: 6px;
+                y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                content-height: root.options.length * 36px;
+                VerticalLayout {
+                    spacing: 2px;
+                    alignment: start;
+                    for o[i] in root.options: MenuEntry {
+                        text: o;
+                        has-icon: false;
+                        active: i == root.selected;
                         clicked => { root.chosen(i); }
                     }
                 }
@@ -499,38 +576,4 @@ export component LinkText inherits Text {
     callback clicked();
     color: area.has-hover ? Theme.text : Theme.accent;
     area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-}
-
-// Champ de texte sur une ligne, avec indication quand il est vide.
-export component Field inherits Rectangle {
-    in-out property <string> text;
-    in property <string> placeholder;
-    in property <length> font-size: 12px;
-    out property <bool> has-focus: input.has-focus;
-    callback accepted(string);
-    callback edited(string);
-    height: 34px;
-    border-radius: Theme.small-radius;
-    background: Theme.field;
-    border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : Theme.border;
-    public function take-focus() { input.focus(); }
-    input := TextInput {
-        x: 10px;
-        width: parent.width - 20px;
-        text <=> root.text;
-        color: Theme.text;
-        font-size: root.font-size;
-        vertical-alignment: center;
-        single-line: true;
-        accepted => { root.accepted(self.text); }
-        edited => { root.edited(self.text); }
-    }
-    if root.text == "": Text {
-        x: 10px;
-        text: root.placeholder;
-        color: Theme.text-faint;
-        font-size: root.font-size;
-        vertical-alignment: center;
-    }
 }
