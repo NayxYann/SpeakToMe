@@ -58,7 +58,7 @@ Name: "{autoprograms}\SpeakToMe"; Filename: "{app}\speaktome.exe"
 ; Mise à jour (installation silencieuse lancée par SpeakToMe) : Inno Setup
 ; reprend les choix de la première installation. Sans le « Check », une icône
 ; du bureau supprimée revenait à chaque mise à jour.
-Name: "{autodesktop}\SpeakToMe"; Filename: "{app}\speaktome.exe"; Tasks: desktopicon; Check: KeepDesktopIcon
+Name: "{autodesktop}\SpeakToMe"; Filename: "{app}\speaktome.exe"; Tasks: desktopicon; Check: DesktopIconWanted
 
 [Registry]
 ; Démarrage avec le système : la valeur est créée par SpeakToMe (Paramètres) ;
@@ -82,7 +82,7 @@ end;
 // Icône du bureau : à la première installation, si elle est cochée ; à la
 // main (assistant), selon la case ; pendant une mise à jour silencieuse,
 // seulement si elle est encore là.
-function KeepDesktopIcon: Boolean;
+function DesktopIconWanted(): Boolean;
 begin
   Result := (not WizardSilent) or (not WasInstalled) or FileExists(ExpandConstant('{autodesktop}\SpeakToMe.lnk'));
 end;
