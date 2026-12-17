@@ -88,7 +88,7 @@ Structure du code :
 - Sortie : la voix reçue est jouée à l'identique dans les deux oreilles.
 - 48 kHz partout si le périphérique le permet, sinon rééchantillonnage intégré.
 - Tampons de 10 ms ; micro rouvert avec le tampon du pilote s'il ne suit pas.
-- Débruitage RNNoise (activé, 80 %) ; le son d'origine est retardé de 10 ms
+- Débruitage RNNoise (activé, « équilibré » 65 %) ; le son d'origine est retardé de 10 ms
   pour un mélange sans voix en double.
 - Tampon de lecture adaptatif 40 à 180 ms ; pertes courtes masquées.
 - Volume reçu 0–100 % (jusqu'à 200 % en option), aimanté sur 100 %.

@@ -7,6 +7,14 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+## [0.3.4-alpha.1] — 2026-12-17 · Équilibré
+
+### Modifié
+
+- **Débruitage « équilibré » (65 %) par défaut**, au lieu de 80 % (aucun
+  préréglage n'était coché). Si tu avais gardé la valeur d'origine, elle passe
+  à « équilibré » ; un préréglage choisi est conservé.
+
 ## [0.3.3-alpha.1] — 2026-12-17 · Plus de marge
 
 ### Corrigé
