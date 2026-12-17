@@ -20,6 +20,21 @@ GitHub sont tirées de ce fichier.
 - **Favoris pendant une connexion** : « ajouter aux favoris » en attente,
   étoile à côté de « se déconnecter » en conversation.
 
+### Corrigé
+
+- **Petites coupures pendant qu'on parle** (0.1 et 0.2). Les mesures de
+  latence prenaient des numéros dans la suite des trames de voix : toutes les
+  ~2,5 s, le tampon de lecture attendait deux trames qui n'existaient pas et
+  les remplaçait par une copie atténuée. Ces numéros sont maintenant sautés
+  sans trou, comme dans DuoVoice où la voix avait son propre compteur.
+- Le fil réseau ne traitait ses minuteries (latence, délais) qu'une fois tous
+  les 256 paquets pendant une conversation ; c'est maintenant toutes les 10 ms.
+- Le tampon de lecture ne jette plus de voix : la réduction de la réserve
+  attend un silence, et le rattrapage du retard n'agit que sur un retard qui
+  dure plus d'une seconde (une sortie audio qui hoquette n'en est pas un).
+- Envoi à la cadence du temps réel calculée sur le temps écoulé : sous Windows,
+  l'horloge réveille par paliers de ~15,6 ms et l'envoi prenait du retard.
+
 ## [0.2.0-alpha.1] — 2026-12-16 · Clair, sombre et sur mesure
 
 ### Ajouté
