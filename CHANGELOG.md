@@ -7,6 +7,12 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+### Corrigé
+
+- **Icône du bureau** : si tu l'avais demandée à l'installation puis
+  supprimée, elle revenait à chaque mise à jour. Une mise à jour ne la recrée
+  plus ; elle garde celle qui est encore là. Vérifié par la CI sous Windows.
+
 ## [0.3.1-alpha.1] — 2026-12-17 · Tout pareil
 
 ### Corrigé
