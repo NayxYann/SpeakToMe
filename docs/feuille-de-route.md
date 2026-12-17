@@ -46,6 +46,12 @@
 - [x] Une mise à jour ne recrée plus une icône du bureau supprimée.
 - [x] Release plus rapide (cache, installeur vérifié à part).
 
+## Publié — v0.3.3-alpha.1 « plus de marge »
+
+- [x] Sortie avec des blocs de 20 ms (plus de claquements quand le PC est occupé).
+- [x] Limiteur doux à la place de la coupure nette (200 %).
+- [x] Réception en priorité élevée sous Windows.
+
 ## Ensuite
 
 - [ ] Retours sur du vrai matériel (Windows et Linux, micros stéréo, pare-feu).

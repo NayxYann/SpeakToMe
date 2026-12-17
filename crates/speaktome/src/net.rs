@@ -330,6 +330,9 @@ fn voice_loop(
     input: String,
     output: String,
 ) {
+    // Réception en priorité élevée comme l'envoi : un paquet lu en retard
+    // peut manquer à la carte son.
+    let _priority = crate::engine::priority::Multimedia::new();
     let socket = match UdpSocket::bind((Ipv4Addr::UNSPECIFIED, VOICE_PORT)) {
         Ok(s) => {
             let _ = s.set_read_timeout(Some(Duration::from_millis(10)));
