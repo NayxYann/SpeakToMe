@@ -188,11 +188,19 @@ fn choose_config(device: &cpal::Device, input: bool) -> Result<SupportedStreamCo
     ))
 }
 
-/// Tampon du périphérique de ~10 ms. Sans cela, PulseAudio remplit d'abord
-/// 2 s de son à la sortie (2 s de retard) et livre le micro par gros blocs.
-fn low_latency(cfg: &SupportedStreamConfig) -> StreamConfig {
+/// Tampon du micro : 10 ms.
+const CAPTURE_MS: u32 = 10;
+/// Tampon de la sortie : 20 ms. À 10 ms, le moindre retard du système
+/// (PC occupé un instant) vidait la carte son : petit claquement. 10 ms de
+/// plus ne s'entendent pas dans une conversation et doublent la marge.
+const OUTPUT_MS: u32 = 20;
+
+/// Tampon du périphérique de `ms` millisecondes. Sans cela, PulseAudio
+/// remplit d'abord 2 s de son à la sortie (2 s de retard) et livre le micro
+/// par gros blocs.
+fn low_latency(cfg: &SupportedStreamConfig, ms: u32) -> StreamConfig {
     let mut config = cfg.config();
-    let wanted = (cfg.sample_rate() / 100).max(64);
+    let wanted = (cfg.sample_rate() * ms / 1000).max(64);
     config.buffer_size = match cfg.buffer_size() {
         cpal::SupportedBufferSize::Range { min, max } => {
             cpal::BufferSize::Fixed(wanted.clamp(*min, (*max).max(*min)))
@@ -433,22 +441,22 @@ fn take_once<S>(slot: &Slot<S>, local: &mut Option<S>) -> bool {
     local.is_some()
 }
 
-/// Ouvre avec un tampon de 10 ms, sinon avec le tampon par défaut.
+/// Ouvre avec un tampon de `ms` millisecondes (`None` : celui du pilote),
+/// sinon avec le tampon par défaut.
 fn open_with_fallback(
     cfg: &SupportedStreamConfig,
-    fixed: bool,
+    ms: Option<u32>,
     what: &str,
     mut open: impl FnMut(StreamConfig) -> Result<Stream, cpal::Error>,
 ) -> Result<Stream, String> {
-    let wanted = if fixed {
-        low_latency(cfg)
-    } else {
-        cfg.config()
+    let wanted = match ms {
+        Some(ms) => low_latency(cfg, ms),
+        None => cfg.config(),
     };
     match open(wanted) {
         Ok(s) => Ok(s),
         Err(e) if wanted.buffer_size != cpal::BufferSize::Default => {
-            log::info!("{what} : tampon de 10 ms refusé ({e}), tampon par défaut");
+            log::info!("{what} : tampon court refusé ({e}), tampon par défaut");
             open(cfg.config()).map_err(|e| format!("{what} : {e}"))
         }
         Err(e) => Err(format!("{what} : {e}")),
@@ -468,25 +476,30 @@ where
 {
     let channels = usize::from(cfg.channels());
     let slot: Slot<Capture> = Arc::new(Mutex::new(Some(capture)));
-    open_with_fallback(cfg, fixed, "ouverture du micro impossible", |config| {
-        let (slot, m) = (slot.clone(), metrics.clone());
-        let mut local = None;
-        device.build_input_stream::<T, _, _>(
-            config,
-            move |data: &[T], _| {
-                if take_once(&slot, &mut local)
-                    && let Some(c) = local.as_mut()
-                {
-                    c.write(data, channels);
-                }
-            },
-            move |e| {
-                log::warn!("flux du micro : {e}");
-                Metrics::add(&m.stream_errors, 1);
-            },
-            None,
-        )
-    })
+    open_with_fallback(
+        cfg,
+        fixed.then_some(CAPTURE_MS),
+        "ouverture du micro impossible",
+        |config| {
+            let (slot, m) = (slot.clone(), metrics.clone());
+            let mut local = None;
+            device.build_input_stream::<T, _, _>(
+                config,
+                move |data: &[T], _| {
+                    if take_once(&slot, &mut local)
+                        && let Some(c) = local.as_mut()
+                    {
+                        c.write(data, channels);
+                    }
+                },
+                move |e| {
+                    log::warn!("flux du micro : {e}");
+                    Metrics::add(&m.stream_errors, 1);
+                },
+                None,
+            )
+        },
+    )
 }
 
 struct Playback {
@@ -507,44 +520,49 @@ where
 {
     let channels = usize::from(cfg.channels()).max(1);
     let slot: Slot<Box<Playback>> = Arc::new(Mutex::new(Some(playback)));
-    open_with_fallback(cfg, true, "ouverture de la sortie impossible", |config| {
-        let (slot, m) = (slot.clone(), metrics.clone());
-        let mut local: Option<Box<Playback>> = None;
-        device.build_output_stream::<T, _, _>(
-            config,
-            move |data: &mut [T], _| {
-                if !take_once(&slot, &mut local) {
-                    data.fill(0.0f32.to_sample::<T>());
-                    return;
-                }
-                let Some(p) = local.as_mut() else { return };
-                let now = Instant::now();
-                // Au plus une file pleine par rappel : travail borné.
-                for _ in 0..jitter::CAPACITY {
-                    let Ok(pkt) = p.queue.pop() else { break };
-                    p.jitter.push(pkt, now);
-                }
-                p.jitter.tick(now);
-                let volume = Controls::f32(&p.controls.volume);
-                let mut level = 0f32;
-                let jitter = &mut p.jitter;
-                for frame in data.chunks_mut(channels) {
-                    let s = p.resampler.pull(|| jitter.next_sample() as f32 / 32768.0);
-                    let s = (s * volume).clamp(-1.0, 1.0);
-                    level = level.max(s.abs());
-                    // Le même signal mono dans les deux oreilles.
-                    frame.fill(s.to_sample::<T>());
-                }
-                let prev = Controls::f32(&p.controls.out_level);
-                Controls::set_f32(&p.controls.out_level, level.max(prev * 0.85));
-            },
-            move |e| {
-                log::warn!("flux de sortie : {e}");
-                Metrics::add(&m.stream_errors, 1);
-            },
-            None,
-        )
-    })
+    open_with_fallback(
+        cfg,
+        Some(OUTPUT_MS),
+        "ouverture de la sortie impossible",
+        |config| {
+            let (slot, m) = (slot.clone(), metrics.clone());
+            let mut local: Option<Box<Playback>> = None;
+            device.build_output_stream::<T, _, _>(
+                config,
+                move |data: &mut [T], _| {
+                    if !take_once(&slot, &mut local) {
+                        data.fill(0.0f32.to_sample::<T>());
+                        return;
+                    }
+                    let Some(p) = local.as_mut() else { return };
+                    let now = Instant::now();
+                    // Au plus une file pleine par rappel : travail borné.
+                    for _ in 0..jitter::CAPACITY {
+                        let Ok(pkt) = p.queue.pop() else { break };
+                        p.jitter.push(pkt, now);
+                    }
+                    p.jitter.tick(now);
+                    let volume = Controls::f32(&p.controls.volume);
+                    let mut level = 0f32;
+                    let jitter = &mut p.jitter;
+                    for frame in data.chunks_mut(channels) {
+                        let s = p.resampler.pull(|| jitter.next_sample() as f32 / 32768.0);
+                        let s = soft_limit(s * volume);
+                        level = level.max(s.abs());
+                        // Le même signal mono dans les deux oreilles.
+                        frame.fill(s.to_sample::<T>());
+                    }
+                    let prev = Controls::f32(&p.controls.out_level);
+                    Controls::set_f32(&p.controls.out_level, level.max(prev * 0.85));
+                },
+                move |e| {
+                    log::warn!("flux de sortie : {e}");
+                    Metrics::add(&m.stream_errors, 1);
+                },
+                None,
+            )
+        },
+    )
 }
 
 /// Chiffre `plain` et l'envoie ; renvoie faux si l'envoi échoue.
@@ -677,9 +695,22 @@ fn send_loop(
     }
 }
 
-mod priority {
-    /// Inscription du fil d'envoi auprès du planificateur multimédia de
-    /// Windows (MMCSS), le temps de l'appel.
+/// Limiteur doux : rien ne change sous 0,8 ; au-dessus, la voix est
+/// arrondie vers 1 au lieu d'être coupée net (saturation audible à 200 %).
+pub fn soft_limit(x: f32) -> f32 {
+    const KNEE: f32 = 0.8;
+    let a = x.abs();
+    if a <= KNEE {
+        x
+    } else {
+        let room = 1.0 - KNEE;
+        (KNEE + room * ((a - KNEE) / room).tanh()).copysign(x)
+    }
+}
+
+pub(crate) mod priority {
+    /// Inscription d'un fil audio (envoi, réception) auprès du planificateur
+    /// multimédia de Windows (MMCSS), tant que la valeur vit.
     #[cfg(windows)]
     pub struct Multimedia(*mut std::ffi::c_void);
 
@@ -732,5 +763,29 @@ mod priority {
         pub fn new() -> Self {
             Self
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::soft_limit;
+
+    #[test]
+    fn limiteur_doux_ne_touche_pas_une_voix_normale() {
+        for x in [0.0, 0.3, -0.5, 0.8, -0.8] {
+            assert_eq!(soft_limit(x), x);
+        }
+    }
+
+    #[test]
+    fn limiteur_doux_ne_depasse_jamais_1_et_reste_continu() {
+        let mut prev = soft_limit(0.0);
+        for i in 1..=4000 {
+            let y = soft_limit(i as f32 / 1000.0);
+            assert!(y <= 1.0 && y >= prev);
+            assert!(y - prev < 0.002, "pas de saut");
+            prev = y;
+        }
+        assert_eq!(soft_limit(-2.0), -soft_limit(2.0));
     }
 }

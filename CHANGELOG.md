@@ -7,6 +7,20 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+## [0.3.3-alpha.1] — 2026-12-17 · Plus de marge
+
+### Corrigé
+
+- **Petits claquements** quand le PC est occupé un instant : la carte son
+  reçoit maintenant des blocs de 20 ms au lieu de 10 ms (marge doublée, environ
+  10 ms de latence en plus, inaudible dans une conversation).
+- **Saturation à 200 %** : une voix forte n'est plus coupée net, elle est
+  arrondie en douceur (limiteur).
+
+### Modifié
+
+- Sous Windows, la réception du son est en priorité élevée, comme l'envoi.
+
 ## [0.3.2-alpha.1] — 2026-12-17 · Icône du bureau
 
 ### Corrigé

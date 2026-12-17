@@ -35,7 +35,9 @@ chaîne avec une tonalité, couper le débruitage.
 ## 3. Les tampons de PulseAudio / PipeWire (cpal)
 
 - **Sortie** : avec le tampon par défaut, PulseAudio remplit d'abord **2 s** de
-  son (2 s de retard). On demande toujours `BufferSize::Fixed` ≈ 10 ms.
+  son (2 s de retard). On demande toujours `BufferSize::Fixed` ≈ 20 ms
+  (`OUTPUT_MS`). À 10 ms, un PC occupé un instant vidait la carte son (petit
+  claquement) ; 20 ms coûtent ~9 ms de latence mesurée et doublent la marge.
 - **Micro** : avec 10 ms, certaines sources (virtuelles, testées avec
   `module-sine-source`) ne livrent presque rien. Le moteur ouvre d'abord le
   micro avec 10 ms ; si, après 1,5 s, il livre moins de la moitié de son débit,
