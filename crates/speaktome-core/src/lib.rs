@@ -11,6 +11,7 @@
 //! - [`autoconnect`] : connexion automatique aux favoris au démarrage.
 //! - [`config`] : réglages (fichier JSON), favoris.
 //! - [`update`] : mises à jour depuis les Releases GitHub.
+//! - [`pacing`] : cadence d'envoi des trames (temps réel, sans rafale).
 //! - [`paths`] : emplacements des données.
 
 pub mod autoconnect;
@@ -20,6 +21,7 @@ pub mod discovery;
 pub mod dsp;
 pub mod error;
 pub mod jitter;
+pub mod pacing;
 pub mod paths;
 pub mod protocol;
 pub mod update;

@@ -45,6 +45,32 @@ chaîne avec une tonalité, couper le débruitage.
   rattrapage = deux blocs) et envoie à **cadence fixe** (une trame / 10 ms) :
   sinon l'autre reçoit des rafales et son tampon de lecture coupe.
 
+## 3 bis. Un compteur pour la voix seule (petites coupures de la 0.1 / 0.2)
+
+Le chiffrement numérote **tous** les messages d'une connexion (nonce) : voix,
+mais aussi latence (ping/pong), micro coupé, déconnexion. Le tampon de lecture
+range la voix par ce numéro. Si un numéro sert à autre chose, le tampon attend
+une trame qui n'arrivera jamais et la masque (copie atténuée) : une petite
+coupure à chaque mesure de latence. DuoVoice n'avait pas ce problème : ses
+paquets de voix avaient leur propre compteur, la latence passait à part.
+
+**Règle** : tout message chiffré reçu qui n'est pas de la voix est annoncé au
+tampon (`Packet::skip`), qui saute son numéro sans trou. Test :
+`numeros_hors_voix_sautes_sans_trou`. Vérifier sur une vraie conversation :
+dans le journal, « masqués » ne doit pas augmenter entre deux relevés.
+
+Mesures sur deux ordinateurs (réseaux isolés, micro virtuel cadencé) :
+0.2 → 22 trames masquées toutes les 30 s ; 0.3 → 0.
+
+## 3 ter. Ne jamais jeter de voix dans le tampon de lecture
+
+- Réduire la réserve (après 10 s stables) : la trame en trop n'est retirée que
+  si elle est silencieuse.
+- Retard accumulé : on ne rattrape que si l'excès dure plus d'une seconde ; une
+  sortie audio qui marque une pause puis rattrape n'est pas du retard.
+- Envoi : cadence calculée sur le temps écoulé (`pacing`), pas une trame par
+  réveil (Windows réveille par paliers de ~15,6 ms).
+
 ## 4. Les sources « moniteur » (Linux)
 
 PulseAudio et PipeWire proposent comme « micro » des sources `*.monitor` qui

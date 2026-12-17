@@ -6,11 +6,20 @@
 //!
 //! - Remet dans l'ordre les paquets arrivés dans le désordre (fenêtre de 64).
 //! - Réserve de départ : 40 ms ; augmentée de 20 ms après chaque coupure
-//!   (jusqu'à 180 ms), réduite de 10 ms après 10 s sans problème.
+//!   (jusqu'à 180 ms), réduite de 10 ms après 10 s sans problème. La trame en
+//!   trop n'est jetée que lorsqu'elle est **silencieuse** (pause entre deux
+//!   phrases) : jamais au milieu d'un mot (DuoVoice coupait 10 ms de voix).
 //! - Pertes courtes (≤ 20 ms) masquées par une copie atténuée ; au-delà,
 //!   silence et reconstitution de la réserve (jamais de répétition sans fin).
-//! - Retard accumulé (pic de charge) : les trames trop anciennes sont jetées.
+//! - Retard accumulé : les trames en trop ne sont jetées que si l'excès **dure**
+//!   plus d'une seconde. Une sortie audio qui marque une pause puis rattrape
+//!   (fréquent sous Windows et PulseAudio) n'est pas du retard : jeter ces
+//!   trames vidait ensuite le tampon (micro-coupures de la 0.2).
 //! - Transitions adoucies sur 32 échantillons (pas de clic).
+//! - Les numéros pris par les messages qui ne sont pas de la voix (latence,
+//!   micro coupé) sont annoncés au tampon et sautés sans trou. Avant la 0.3,
+//!   le tampon les attendait : deux trames masquées toutes les ~2,5 s, les
+//!   petites coupures pendant qu'on parle.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -29,12 +38,30 @@ pub struct Packet {
     pub seq: u64,
     pub samples: Frame,
     pub at: Instant,
+    /// Faux : ce numéro a servi à autre chose que la voix ; à sauter.
+    pub voice: bool,
+}
+
+impl Packet {
+    /// Numéro utilisé par un message qui n'est pas de la voix.
+    pub fn skip(seq: u64, at: Instant) -> Self {
+        Self {
+            seq,
+            samples: [0; FRAME],
+            at,
+            voice: false,
+        }
+    }
 }
 
 /// Compteurs de diagnostic, lus sans verrou par l'interface et le journal.
 #[derive(Default, Debug)]
 pub struct Metrics {
     pub sent: AtomicU64,
+    /// Trames envoyées en rattrapage (file du micro trop longue).
+    pub catchup: AtomicU64,
+    /// Rattrapages du retard côté lecture (trames jetées d'un coup).
+    pub backlog_trims: AtomicU64,
     pub received: AtomicU64,
     pub late: AtomicU64,
     pub reordered: AtomicU64,
@@ -58,9 +85,11 @@ impl Metrics {
     pub fn summary(&self) -> String {
         let g = |c: &AtomicU64| c.load(Ordering::Relaxed);
         format!(
-            "envoyés {} · reçus {} · en retard {} · désordre {} · masqués {} · coupures {} · jetés {} · file pleine {} · micro perdu {} · envoi raté {} · erreurs flux {} · réserve {} ms",
+            "envoyés {} (rattrapage {}) · reçus {} · rattrapages lecture {} · en retard {} · désordre {} · masqués {} · coupures {} · jetés {} · file pleine {} · micro perdu {} · envoi raté {} · erreurs flux {} · réserve {} ms",
             g(&self.sent),
+            g(&self.catchup),
             g(&self.received),
+            g(&self.backlog_trims),
             g(&self.late),
             g(&self.reordered),
             g(&self.concealed),
@@ -81,6 +110,10 @@ pub struct Jitter {
     expected: Option<u64>,
     highest: Option<u64>,
     held: usize,
+    /// Trames en trop à retirer, pendant un silence (réserve réduite).
+    shrink: usize,
+    /// Depuis quand le tampon dépasse nettement la réserve.
+    excess_since: Option<Instant>,
     ready: bool,
     played: bool,
     reserve: usize,
@@ -105,6 +138,8 @@ impl Jitter {
             expected: None,
             highest: None,
             held: 0,
+            shrink: 0,
+            excess_since: None,
             ready: false,
             played: false,
             reserve: MIN_RESERVE,
@@ -131,6 +166,8 @@ impl Jitter {
         self.expected = Some(seq);
         self.highest = None;
         self.held = 0;
+        self.shrink = 0;
+        self.excess_since = None;
         self.ready = false;
         self.played = false;
         self.missing = 0;
@@ -176,7 +213,9 @@ impl Jitter {
             Some(_) => {}
         }
         self.slots[index] = Some(packet);
-        Metrics::add(&self.metrics.received, 1);
+        if packet.voice {
+            Metrics::add(&self.metrics.received, 1);
+        }
         self.metrics
             .reserve
             .store(self.reserve as u64, Ordering::Relaxed);
@@ -215,25 +254,71 @@ impl Jitter {
             self.missing = 0;
             self.stable_since = self.now;
         }
-        let Some(seq) = self.expected else { return };
+        if self.expected.is_none() {
+            return;
+        }
         if self.now.saturating_duration_since(self.stable_since) >= Duration::from_secs(10)
             && self.reserve > MIN_RESERVE
         {
             self.reserve -= 1;
             self.stable_since = self.now;
             if self.held > self.reserve + 1 {
-                self.trim_before(seq + 1);
+                self.shrink += 1;
             }
             self.metrics
                 .reserve
                 .store(self.reserve as u64, Ordering::Relaxed);
         }
-        if self.held > self.reserve + 8
-            && let Some(h) = self.highest
-        {
-            self.trim_before(h.saturating_sub(self.reserve as u64 - 1));
+        if self.held > self.reserve + 8 {
+            let since = *self.excess_since.get_or_insert(self.now);
+            if self.now.saturating_duration_since(since) >= Duration::from_secs(1)
+                && let Some(h) = self.highest
+            {
+                Metrics::add(&self.metrics.backlog_trims, 1);
+                self.trim_before(h.saturating_sub(self.reserve as u64 - 1));
+                self.excess_since = None;
+            }
+        } else {
+            self.excess_since = None;
         }
-        let Some(seq) = self.expected else { return };
+        let Some(mut seq) = self.expected else { return };
+        // Numéros qui n'étaient pas de la voix : on passe au suivant, sans trou.
+        for _ in 0..CAPACITY {
+            let index = (seq % CAPACITY as u64) as usize;
+            if self.slots[index]
+                .take_if(|p| p.seq == seq && !p.voice)
+                .is_none()
+            {
+                break;
+            }
+            self.held -= 1;
+            // Une perte juste après ne doit pas répéter une vieille trame.
+            self.previous = [0; FRAME];
+            seq += 1;
+            self.expected = Some(seq);
+        }
+        // Réserve réduite : on retire une trame en trop, seulement si elle est
+        // silencieuse et que la suivante est là (aucun trou audible).
+        if self.shrink > 0 {
+            if self.held <= self.reserve + 1 {
+                self.shrink = 0;
+            } else {
+                let index = (seq % CAPACITY as u64) as usize;
+                let next = ((seq + 1) % CAPACITY as u64) as usize;
+                let quiet = self.slots[index]
+                    .as_ref()
+                    .is_some_and(|p| p.seq == seq && is_quiet(&p.samples));
+                let has_next = self.slots[next].as_ref().is_some_and(|p| p.seq == seq + 1);
+                if quiet && has_next {
+                    self.slots[index] = None;
+                    self.held -= 1;
+                    self.shrink -= 1;
+                    Metrics::add(&self.metrics.trimmed, 1);
+                    seq += 1;
+                    self.expected = Some(seq);
+                }
+            }
+        }
         let index = (seq % CAPACITY as u64) as usize;
         if let Some(p) = self.slots[index].take_if(|p| p.seq == seq) {
             self.held -= 1;
@@ -289,6 +374,11 @@ impl Jitter {
     }
 }
 
+/// Trame silencieuse : crête sous -38 dBFS (pause, souffle débruité).
+fn is_quiet(frame: &Frame) -> bool {
+    frame.iter().all(|s| s.unsigned_abs() < 400)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -298,6 +388,7 @@ mod tests {
             seq,
             samples: [(seq as i16 + 1) * 100; FRAME],
             at,
+            voice: true,
         }
     }
 
@@ -395,13 +486,124 @@ mod tests {
         let t = Instant::now();
         let m = Arc::new(Metrics::default());
         let mut j = Jitter::new(m.clone());
-        // 30 trames d'un coup (pic de charge) : on ne garde que la fin.
-        for seq in 0..30 {
+        // Retard qui dure : 30 trames d'avance, toujours 30 au bout d'1 s.
+        let mut seq = 0;
+        for _ in 0..30 {
             j.push(packet(seq, t), t);
+            seq += 1;
         }
-        play(&mut j);
+        let mut now = t;
+        for _ in 0..120 {
+            now += Duration::from_millis(10);
+            j.push(packet(seq, now), now);
+            seq += 1;
+            j.tick(now);
+            play(&mut j);
+        }
         assert!(m.trimmed.load(Ordering::Relaxed) > 0);
-        assert!(j.held <= j.reserve + 1);
+        assert!(j.held <= j.reserve + 2);
+    }
+
+    #[test]
+    fn pause_de_la_sortie_sans_coupure() {
+        // La sortie s'arrête 150 ms puis rattrape d'un coup (Windows, PulseAudio) :
+        // rien ne doit être jeté ni masqué.
+        let t = Instant::now();
+        let m = Arc::new(Metrics::default());
+        let mut j = Jitter::new(m.clone());
+        let mut now = t;
+        let mut played = 0u64;
+        for step in 0..3000u64 {
+            now += Duration::from_millis(10);
+            j.push(frame_of(step, true, now), now);
+            // Trames que la sortie aurait dû jouer à cet instant.
+            let due = step + 1;
+            // Toutes les 2 s, la sortie marque une pause de 150 ms.
+            if step % 200 >= 15 {
+                j.tick(now);
+                while played + 4 < due {
+                    play(&mut j);
+                    played += 1;
+                }
+            }
+        }
+        assert_eq!(m.backlog_trims.load(Ordering::Relaxed), 0);
+        assert_eq!(m.trimmed.load(Ordering::Relaxed), 0);
+        assert_eq!(m.concealed.load(Ordering::Relaxed), 0);
+    }
+
+    /// Trame « voix » (forte) ou « silence ».
+    fn frame_of(seq: u64, loud: bool, at: Instant) -> Packet {
+        Packet {
+            seq,
+            samples: [if loud { 8000 } else { 50 }; FRAME],
+            at,
+            voice: true,
+        }
+    }
+
+    #[test]
+    fn numeros_hors_voix_sautes_sans_trou() {
+        // Toutes les 100 trames, deux numéros servent à la latence (ping, pong).
+        let t = Instant::now();
+        let m = Arc::new(Metrics::default());
+        let mut j = Jitter::new(m.clone());
+        let mut now = t;
+        let mut played = Vec::new();
+        for seq in 0..1000u64 {
+            now += Duration::from_millis(10);
+            if seq % 100 == 98 || seq % 100 == 99 {
+                j.push(Packet::skip(seq, now), now);
+            } else {
+                j.push(frame_of(seq, true, now), now);
+                j.tick(now);
+                played.push(play(&mut j));
+            }
+        }
+        assert_eq!(
+            m.concealed.load(Ordering::Relaxed),
+            0,
+            "aucune trame masquée"
+        );
+        assert_eq!(m.underruns.load(Ordering::Relaxed), 0);
+        assert!(played[10..].iter().all(|s| *s == 8000), "aucun trou");
+    }
+
+    #[test]
+    fn reduction_de_reserve_jamais_pendant_la_voix() {
+        // Réserve montée à 60 ms, puis 10 s sans problème : elle redescend,
+        // mais la trame en trop ne doit pas être prise dans la voix.
+        let t = Instant::now();
+        let m = Arc::new(Metrics::default());
+        let mut j = Jitter::new(m.clone());
+        j.reserve = 6;
+        let mut seq = 0u64;
+        for _ in 0..8 {
+            j.push(frame_of(seq, true, t), t);
+            seq += 1;
+        }
+        let mut now = t;
+        let mut played = Vec::new();
+        // 12 s de voix continue (une trame reçue par trame jouée, 2 d'avance).
+        for _ in 0..1200 {
+            now += Duration::from_millis(10);
+            j.push(frame_of(seq, true, now), now);
+            seq += 1;
+            j.tick(now);
+            played.push(play(&mut j));
+        }
+        assert_eq!(j.reserve, 5, "la réserve a bien été réduite");
+        assert_eq!(m.trimmed.load(Ordering::Relaxed), 0, "aucune voix jetée");
+        assert!(played.iter().all(|s| *s == 8000), "aucun trou dans la voix");
+        // Arrive une pause : la trame en trop est retirée là, sans trou de voix.
+        for i in 0..30 {
+            now += Duration::from_millis(10);
+            j.push(frame_of(seq, i >= 10, now), now);
+            seq += 1;
+            j.tick(now);
+            play(&mut j);
+        }
+        assert_eq!(m.trimmed.load(Ordering::Relaxed), 1);
     }
 
     #[test]

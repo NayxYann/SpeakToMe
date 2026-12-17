@@ -373,8 +373,12 @@ fn voice_loop(
             thread::sleep(Duration::from_millis(50));
             continue;
         }
-        // Les paquets en attente (10 ms au plus d'attente), puis les minuteries.
-        for _ in 0..256 {
+        // Les paquets en attente, puis les minuteries au moins toutes les 10 ms :
+        // pendant une conversation les paquets arrivent sans arrêt, et la
+        // boucle ne doit pas retarder la latence ni les délais (avant la 0.3 :
+        // 256 paquets, soit ~2,5 s, entre deux passages).
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_millis(10) {
             let received = v.socket.as_ref().map(|s| s.recv_from(&mut buf));
             match received {
                 Some(Ok((n, from))) => v.packet(&buf[..n], from),
@@ -694,6 +698,7 @@ impl Voice {
                         seq,
                         samples: [0; FRAME],
                         at: now,
+                        voice: true,
                     };
                     if decode_voice(rest, &mut pkt.samples).is_some()
                         && let Some(p) = t.playback.as_mut()
@@ -703,6 +708,10 @@ impl Voice {
                         Metrics::add(&e.metrics().queue_dropped, 1);
                     }
                     return;
+                }
+                // Ce numéro n'est pas de la voix : le tampon de lecture le saute.
+                if let Some(p) = t.playback.as_mut() {
+                    let _ = p.push(Packet::skip(seq, now));
                 }
                 match Inner::decode(&self.plain) {
                     Some(Inner::Bye) => {

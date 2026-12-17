@@ -21,6 +21,7 @@ use rtrb::{Consumer, Producer, RingBuffer};
 use speaktome_core::crypto::Sealer;
 use speaktome_core::dsp::{ChannelPicker, Denoiser, Resampler, peak};
 use speaktome_core::jitter::{self, Jitter, Metrics, Packet};
+use speaktome_core::pacing::Pacer;
 use speaktome_core::protocol::{Inner, Outer, encode_voice};
 use speaktome_core::{FRAME, Frame, SAMPLE_RATE};
 
@@ -586,19 +587,22 @@ fn send_loop(
     let mut frame = [0f32; FRAME];
     let mut pcm: Frame = [0; FRAME];
     let mut muted_frames = 0u32;
-    // Cadence régulière : une trame toutes les 10 ms, même si le pilote livre
-    // le micro par gros blocs (sinon l'autre reçoit des rafales et coupe).
-    let period = Duration::from_millis(10);
-    let mut next_send = Instant::now();
+    // Cadence du temps réel, calculée sur le temps écoulé (voir `pacing`) :
+    // pas de rafale après un gros bloc du pilote, pas de retard sous Windows.
+    let mut pacer = Pacer::new(Instant::now(), Duration::from_millis(10), 4);
     while !stop.load(Ordering::Relaxed) {
         let now = Instant::now();
-        if next_send > now {
-            thread::park_timeout(next_send - now);
-            continue;
-        }
-        // Jamais plus d'une trame de rattrapage d'avance accumulée.
-        if now.duration_since(next_send) > period * 2 {
-            next_send = now;
+        let block = max_block.load(Ordering::Relaxed);
+        let backlog = input.slots().saturating_sub(block) / FRAME;
+        if input.slots() >= FRAME {
+            match pacer.try_send_kind(now, backlog) {
+                None => {
+                    thread::park_timeout(pacer.wait());
+                    continue;
+                }
+                Some(true) => Metrics::add(&metrics.catchup, 1),
+                Some(false) => {}
+            }
         }
         let available = input.slots();
         // Retard réel seulement au-delà de deux blocs du pilote : un gros bloc
@@ -616,7 +620,6 @@ fn send_loop(
             thread::park_timeout(Duration::from_millis(20));
             continue;
         };
-        next_send += period;
         let (a, b) = chunk.as_slices();
         frame[..a.len()].copy_from_slice(a);
         frame[a.len()..].copy_from_slice(b);
