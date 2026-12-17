@@ -72,7 +72,10 @@ var
 // SpeakToMe déjà installé : c'est une mise à jour (clé lue avant d'installer).
 function InitializeSetup(): Boolean;
 begin
-  WasInstalled := RegKeyExists(HKA, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B7E3A1D4-5C2F-4E8B-9D61-3A7F0C2E9B55}_is1');
+  // Installation pour l'utilisateur (HKCU) ou pour tous (HKLM).
+  WasInstalled :=
+    RegKeyExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B7E3A1D4-5C2F-4E8B-9D61-3A7F0C2E9B55}_is1') or
+    RegKeyExists(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B7E3A1D4-5C2F-4E8B-9D61-3A7F0C2E9B55}_is1');
   Result := True;
 end;
 
