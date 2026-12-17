@@ -232,8 +232,6 @@ msgid "licence GPL-3.0"
 msgstr "GPL-3.0 license"
 
 
-msgid "nom de cet ordinateur"
-msgstr "name of this computer"
 
 msgid "notes de version"
 msgstr "release notes"

@@ -7,6 +7,15 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+## [0.3.1-alpha.1] — 2026-12-17 · Tout pareil
+
+### Corrigé
+
+- **Nom sur le réseau** : le champ était vide au premier lancement, alors que
+  SpeakToMe s'annonçait déjà avec le nom de l'ordinateur. Il est maintenant
+  rempli avec ce nom (modifiable) ; vidé, il affiche en gris le nom utilisé.
+- La taille de fenêtre retenue respecte le nouveau minimum (820 × 600).
+
 ### Modifié
 
 - **Même action, même bouton**, comme LaunchMe 1.0.2 :

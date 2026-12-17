@@ -223,6 +223,8 @@ export component AppWindow inherits Window {
 
     // ---- ce PC ----
     in-out property <string> my-name;
+    // Nom de l'ordinateur : annoncé quand le champ est vide.
+    in property <string> default-name;
     callback name-edited(string);
 
     // ---- barre d'état, mises à jour ----
@@ -368,7 +370,7 @@ export component AppWindow inherits Window {
                         TextField {
                             y: (parent.height - self.height) / 2;
                             text <=> root.my-name;
-                            placeholder: @tr("nom de cet ordinateur");
+                            placeholder: root.default-name;
                             edited(t) => { root.name-edited(t); }
                         }
                         IconButton {

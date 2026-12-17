@@ -220,10 +220,18 @@ fn main() {
     if let Ok(mut n) = app.shared.name.lock() {
         *n = app.network_name();
     }
+    // Premier lancement : le nom sur le réseau est celui de l'ordinateur, écrit
+    // dans le champ (avant, le champ restait vide et semblait sans nom).
+    if app.config.name.trim().is_empty() && !demo {
+        app.config.name = config::host_name();
+        save_now(&app);
+    }
     ui.set_my_name(app.config.name.clone().into());
+    // Champ vidé : c'est le nom de l'ordinateur qui est annoncé, affiché en gris.
+    ui.set_default_name(config::host_name().into());
     if let Some((w, h)) = app.config.window {
         ui.window()
-            .set_size(slint::LogicalSize::new(w.max(960.0), h.max(640.0)));
+            .set_size(slint::LogicalSize::new(w.max(820.0), h.max(600.0)));
     }
     if !demo {
         let (input, output) = (app.config.input.clone(), app.config.output.clone());
