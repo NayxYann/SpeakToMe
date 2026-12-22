@@ -56,6 +56,12 @@
 
 - [x] Débruitage « équilibré » (65 %) par défaut.
 
+## Publié — v1.0.0 « première version officielle »
+
+- [x] Plus de saccades quand la fenêtre est cachée (bridage de Windows 11 refusé).
+- [x] F5 : mise à jour ; Maj + F5 ou Maj + clic sur ⟳ : relance complète.
+- [x] Raccourcis clavier actifs dès l'ouverture.
+
 ## Ensuite
 
 - [ ] Retours sur du vrai matériel (Windows et Linux, micros stéréo, pare-feu).

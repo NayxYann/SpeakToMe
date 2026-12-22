@@ -219,6 +219,8 @@ export component AppWindow inherits Window {
     in property <int> theme-mode;
     out property <bool> effective-dark: root.theme-mode == 2 || (root.theme-mode == 0 && Palette.color-scheme != ColorScheme.light);
     changed effective-dark => { Theme.dark = self.effective-dark; }
+    // Raccourcis clavier actifs dès l'ouverture.
+    forward-focus: keys;
     init => { Theme.dark = self.effective-dark; }
 
     // ---- ce PC ----
@@ -245,6 +247,8 @@ export component AppWindow inherits Window {
     callback setting-changed(string, int);
     callback accent-custom(color);
     callback check-updates();
+    // Maj + F5 ou Maj + clic sur ⟳ : relance complète de l'app.
+    callback restart-app();
     callback open-link(string);
     callback open-log();
     callback open-data-dir();
@@ -266,6 +270,10 @@ export component AppWindow inherits Window {
             if (e.modifiers.control && (e.text == "m" || e.text == "M")) { root.toggle-mute(); return accept; }
             if (e.modifiers.control && (e.text == "d" || e.text == "D")) { root.disconnect(); return accept; }
             if (e.modifiers.control && e.text == ",") { root.settings-section = 0; root.open-settings(); return accept; }
+            if (e.text == Key.F5) {
+                if (e.modifiers.shift) { root.restart-app(); } else { root.check-updates(); }
+                return accept;
+            }
             if (e.text == Key.Return && root.phase == 0 && root.selected-address != "") { root.connect(root.selected-address); return accept; }
             reject
         }
@@ -379,7 +387,9 @@ export component AppWindow inherits Window {
                             spinning: root.update-checking;
                             active: root.update.available;
                             y: (parent.height - self.height) / 2;
-                            clicked => { root.check-updates(); }
+                            clicked => {
+                                if (self.shift) { root.restart-app(); } else { root.check-updates(); }
+                            }
                         }
                         IconButton {
                             icon: Icons.menu;

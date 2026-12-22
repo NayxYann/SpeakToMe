@@ -598,7 +598,7 @@ fn send_loop(
     metrics: Arc<Metrics>,
     max_block: Arc<AtomicUsize>,
 ) {
-    let _priority = priority::Multimedia::new();
+    let _priority = priority::Multimedia::with_timer();
     let mut denoiser: Option<Denoiser> = None;
     let mut plain = Vec::with_capacity(FRAME * 2 + 64);
     let mut packet = Vec::with_capacity(FRAME * 2 + 64);
@@ -712,7 +712,64 @@ pub(crate) mod priority {
     /// Inscription d'un fil audio (envoi, réception) auprès du planificateur
     /// multimédia de Windows (MMCSS), tant que la valeur vit.
     #[cfg(windows)]
-    pub struct Multimedia(*mut std::ffi::c_void);
+    pub struct Multimedia(*mut std::ffi::c_void, bool);
+
+    #[cfg(windows)]
+    #[link(name = "winmm")]
+    unsafe extern "system" {
+        fn timeBeginPeriod(ms: u32) -> u32;
+        fn timeEndPeriod(ms: u32) -> u32;
+    }
+
+    #[cfg(windows)]
+    #[repr(C)]
+    struct PowerThrottling {
+        version: u32,
+        control_mask: u32,
+        state_mask: u32,
+    }
+
+    #[cfg(windows)]
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> *mut std::ffi::c_void;
+        fn SetProcessInformation(
+            process: *mut std::ffi::c_void,
+            class: i32,
+            info: *const std::ffi::c_void,
+            size: u32,
+        ) -> i32;
+    }
+
+    /// Fenêtre cachée ou en arrière-plan, Windows 11 bride le processus
+    /// (« mode efficacité ») et ignore sa demande de minuterie fine : le son
+    /// saccade jusqu'à ce que la fenêtre réapparaisse. On refuse ce bridage.
+    #[cfg(windows)]
+    pub fn keep_full_speed() {
+        // PROCESS_POWER_THROTTLING_EXECUTION_SPEED | IGNORE_TIMER_RESOLUTION,
+        // état 0 : jamais bridé.
+        let state = PowerThrottling {
+            version: 1,
+            control_mask: 0x1 | 0x4,
+            state_mask: 0,
+        };
+        // SAFETY : pseudo-poignée du processus courant ; `state` est une
+        // structure PROCESS_POWER_THROTTLING_STATE valide pendant l'appel.
+        let ok = unsafe {
+            SetProcessInformation(
+                GetCurrentProcess(),
+                4, // ProcessPowerThrottling
+                (&raw const state).cast(),
+                std::mem::size_of::<PowerThrottling>() as u32,
+            )
+        };
+        if ok == 0 {
+            log::info!("bridage d'arrière-plan de Windows : réglage refusé");
+        }
+    }
+
+    #[cfg(not(windows))]
+    pub fn keep_full_speed() {}
 
     #[cfg(windows)]
     #[link(name = "avrt")]
@@ -727,6 +784,15 @@ pub(crate) mod priority {
 
     #[cfg(windows)]
     impl Multimedia {
+        /// Comme `new`, avec la minuterie de Windows à 1 ms le temps de l'appel.
+        pub fn with_timer() -> Self {
+            // SAFETY : simple demande au système, rendue dans `drop`.
+            unsafe { timeBeginPeriod(1) };
+            let mut m = Self::new();
+            m.1 = true;
+            m
+        }
+
         pub fn new() -> Self {
             let task: Vec<u16> = "Audio".encode_utf16().chain([0]).collect();
             let mut index = 0u32;
@@ -740,7 +806,7 @@ pub(crate) mod priority {
                 // SAFETY : poignée non nulle tout juste obtenue.
                 unsafe { AvSetMmThreadPriority(handle, 1) };
             }
-            Self(handle)
+            Self(handle, false)
         }
     }
 
@@ -752,6 +818,10 @@ pub(crate) mod priority {
                 // dans ce fil, rendue une seule fois.
                 unsafe { AvRevertMmThreadCharacteristics(self.0) };
             }
+            if self.1 {
+                // SAFETY : rend la demande faite dans `with_timer`.
+                unsafe { timeEndPeriod(1) };
+            }
         }
     }
 
@@ -761,6 +831,9 @@ pub(crate) mod priority {
     #[cfg(not(windows))]
     impl Multimedia {
         pub fn new() -> Self {
+            Self
+        }
+        pub fn with_timer() -> Self {
             Self
         }
     }

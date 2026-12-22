@@ -5,9 +5,9 @@ Un intercom vocal **simple** entre deux ordinateurs du réseau local, sous
 réécrit en Rust avec [Slint](https://slint.dev), dans l'esprit de
 [LaunchMe](https://github.com/NayxYann/LaunchMe).
 
-> 🚧 Version préliminaire (alpha) : connexion, découverte, favoris, débruitage,
-> chiffrement, zone de notification et mises à jour fonctionnent. Les retours
-> sur du vrai matériel (micros, cartes son, pare-feu) sont précieux.
+> ✅ Version 1.0 : connexion, découverte, favoris, débruitage, chiffrement,
+> zone de notification et mises à jour. Les retours sur du vrai matériel
+> (micros, cartes son, pare-feu) restent précieux.
 
 ## Ce que fait SpeakToMe
 
