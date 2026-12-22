@@ -8,7 +8,7 @@ import "../../../assets/fonts/JetBrainsMono-ExtraBold.ttf";
 import { Theme } from "theme.slint";
 import { Palette } from "std-widgets.slint";
 import { ColorUtil } from "colorpicker.slint";
-import { Panel, Btn, MenuEntry, IconButton, Toggle, Choice, Slider, Select, Meter, TextField, Heading } from "widgets.slint";
+import { Panel, Btn, MenuEntry, IconButton, Toggle, Choice, Slider, Select, Meter, TextField, Heading, Key } from "widgets.slint";
 import { Icons, Icon } from "icons.slint";
 import { SettingsDialog, SettingsView } from "settings.slint";
 
@@ -381,14 +381,34 @@ export component AppWindow inherits Window {
                             placeholder: root.default-name;
                             edited(t) => { root.name-edited(t); }
                         }
-                        IconButton {
-                            icon: Icons.refresh;
-                            icon-size: 16px;
-                            spinning: root.update-checking;
-                            active: root.update.available;
+                        // ⟳ avec sa touche F5, comme LaunchMe (Maj + clic : relance).
+                        Rectangle {
+                            width: 74px;
+                            height: 36px;
                             y: (parent.height - self.height) / 2;
-                            clicked => {
-                                if (self.shift) { root.restart-app(); } else { root.check-updates(); }
+                            border-radius: Theme.small-radius;
+                            border-width: 1px;
+                            border-color: root.update-checking || root.update.available ? Theme.accent : Theme.border-strong;
+                            background: rf.has-hover ? Theme.hover : transparent;
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                Icon {
+                                    source: Icons.refresh;
+                                    size: 15px;
+                                    color: root.update-checking || root.update.available ? Theme.accent : (rf.has-hover ? Theme.text : Theme.text-soft);
+                                    rotation: root.update-checking && !Theme.reduce-motion ? mod(animation-tick() / 1ms, 800) / 800 * 360deg : 0deg;
+                                    y: (parent.height - self.height) / 2;
+                                }
+                                Key { text: "F5"; y: (parent.height - self.height) / 2; }
+                            }
+                            rf := TouchArea {
+                                mouse-cursor: pointer;
+                                pointer-event(ev) => {
+                                    if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up && self.has-hover) {
+                                        if (ev.modifiers.shift) { root.restart-app(); } else { root.check-updates(); }
+                                    }
+                                }
                             }
                         }
                         IconButton {

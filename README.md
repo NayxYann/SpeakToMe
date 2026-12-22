@@ -1,7 +1,7 @@
 # SpeakToMe
 
 Un intercom vocal **simple** entre deux ordinateurs du réseau local, sous
-**Windows** et **Linux**. Successeur de [DuoVoice](https://github.com/NayxYann/DuoVoice),
+**Windows** et **Linux**. Successeur de DuoVoice,
 réécrit en Rust avec [Slint](https://slint.dev), dans l'esprit de
 [LaunchMe](https://github.com/NayxYann/LaunchMe).
 

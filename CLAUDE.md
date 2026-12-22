@@ -1,7 +1,7 @@
 # SpeakToMe — notes pour reprendre le travail
 
 Intercom vocal entre deux ordinateurs du réseau local, Windows et Linux, en
-Rust + Slint. Successeur de DuoVoice (https://github.com/NayxYann/DuoVoice) ;
+Rust + Slint. Successeur de DuoVoice (dépôt supprimé) ;
 dépôt, sécurité, interface et code organisés comme LaunchMe
 (https://github.com/NayxYann/LaunchMe).
 Le propriétaire (NayxYann) écrit en français : réponses, textes de l'interface,

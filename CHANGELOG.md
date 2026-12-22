@@ -7,6 +7,13 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+## [1.0.2] — 2026-12-22 · Touche F5
+
+### Modifié
+
+- Le bouton ⟳ affiche sa touche **F5**, comme LaunchMe (Maj + clic : relance).
+- Liens vers l'ancien dépôt DuoVoice retirés de la documentation.
+
 ## [1.0.1] — 2026-12-22 · Au centre
 
 ### Corrigé
