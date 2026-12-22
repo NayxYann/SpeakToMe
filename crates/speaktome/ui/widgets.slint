@@ -247,8 +247,6 @@ export component IconButton inherits Rectangle {
     in property <length> icon-size: 17px;
     // Tourne en continu (vérification en cours…).
     in property <bool> spinning;
-    // Maj enfoncée au moment du clic.
-    out property <bool> shift;
     callback clicked();
     width: 36px;
     height: 36px;
@@ -264,9 +262,6 @@ export component IconButton inherits Rectangle {
     }
     touch := TouchArea {
         mouse-cursor: pointer;
-        pointer-event(e) => {
-            if (e.kind == PointerEventKind.down) { root.shift = e.modifiers.shift; }
-        }
         clicked => { root.clicked(); }
     }
 }

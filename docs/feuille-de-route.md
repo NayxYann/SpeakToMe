@@ -66,6 +66,10 @@
 
 - [x] Fenêtre centrée à l'ouverture et depuis la zone de notification.
 
+## Publié — v1.0.2 « touche F5 »
+
+- [x] Touche F5 affichée sur le bouton ⟳ (comme LaunchMe).
+
 ## Ensuite
 
 - [ ] Retours sur du vrai matériel (Windows et Linux, micros stéréo, pare-feu).
