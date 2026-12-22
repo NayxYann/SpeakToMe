@@ -11,6 +11,7 @@ import { ColorUtil } from "colorpicker.slint";
 import { Panel, Btn, MenuEntry, IconButton, Toggle, Choice, Slider, Select, Meter, TextField, Heading, Key } from "widgets.slint";
 import { Icons, Icon } from "icons.slint";
 import { SettingsDialog, SettingsView } from "settings.slint";
+import { MachineDialog } from "machine.slint";
 
 export { Theme, SettingsView, ColorUtil }
 
@@ -25,6 +26,13 @@ export struct PeerView {
     favorite: bool,
     // Connecté à nous : on peut le rejoindre en un clic.
     invite: bool,
+    // Apparence choisie (clic droit → personnaliser).
+    custom-name: string,
+    known-name: string,
+    icon: int,
+    has-tint: bool,
+    tint: color,
+    color-index: int,
 }
 
 export struct UpdateView {
@@ -37,57 +45,84 @@ export struct UpdateView {
     busy: bool,
 }
 
-// Ligne d'un ordinateur.
+// Ligne d'un ordinateur, au format des lignes de LaunchMe : l'icône (sa
+// couleur, pastille d'état) ne bouge pas, le texte s'efface quand la barre
+// se réduit. Clic droit : menu.
 component PeerRow inherits Rectangle {
     in property <PeerView> peer;
     in property <bool> active;
     in property <bool> connected;
-    callback clicked();
-    callback double-clicked();
     // 1 dépliée, 0 réduite (barre de gauche).
     in property <float> fold: 1;
-    height: 38px;
+    callback clicked();
+    callback double-clicked();
+    callback context-requested(length, length);
+    property <color> dot: root.connected ? Theme.ok : root.peer.invite ? Theme.accent : root.peer.busy ? Theme.text-muted : transparent;
+    height: 36px;
     border-radius: Theme.small-radius;
     background: root.active ? Theme.selected : (ta.has-hover ? Theme.hover : transparent);
     if root.active: Rectangle { x: 0; width: 2px; background: Theme.accent; }
-    HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 10px;
-        spacing: 10px;
-        Rectangle {
-            width: 8px;
-            height: 8px;
-            y: (parent.height - self.height) / 2;
-            border-radius: 4px;
-            background: root.connected ? Theme.ok : root.peer.invite ? Theme.accent : root.peer.present ? Theme.text-faint : transparent;
-            border-width: root.peer.present || root.peer.invite || root.connected ? 0 : 1px;
-            border-color: Theme.text-faint;
-            opacity: root.peer.invite && !root.connected ? 0.45 + 0.55 * abs(sin(animation-tick() / 1s * 180deg)) : 1;
-        }
-        VerticalLayout {
-            alignment: center;
-            spacing: 2px;
-            horizontal-stretch: 1;
-            opacity: root.fold;
-            Text {
-                text: root.peer.name;
-                color: root.active || root.peer.invite ? Theme.text : Theme.text-soft;
-                font-size: 12px;
-                overflow: elide;
+    Rectangle {
+        clip: true;
+        HorizontalLayout {
+            x: 0;
+            width: max(root.width, 212px);
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 10px;
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                y: (parent.height - self.height) / 2;
+                Icon {
+                    source: Icons.machines[root.peer.icon];
+                    size: 16px;
+                    color: root.peer.has-tint ? root.peer.tint : (root.active ? Theme.text : Theme.text-muted);
+                    opacity: root.peer.present || root.peer.invite || root.connected ? 1 : 0.45;
+                }
+                // Pastille d'état : vert en conversation, violet « veut te parler ».
+                if root.dot != transparent: Rectangle {
+                    x: 11px;
+                    y: 11px;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    border-width: 1.5px;
+                    border-color: Theme.panel;
+                    background: root.dot;
+                    opacity: root.peer.invite && !root.connected ? 0.45 + 0.55 * abs(sin(animation-tick() / 1s * 180deg)) : 1;
+                }
             }
-            Text {
-                text: root.peer.invite ? @tr("veut te parler · rejoindre") : root.peer.address + (root.peer.busy ? @tr(" · occupé") : (root.peer.present ? "" : @tr(" · absent")));
-                color: root.peer.invite ? Theme.accent : Theme.text-muted;
-                font-size: 11px;
-                overflow: elide;
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+                opacity: root.fold;
+                Text {
+                    text: root.peer.name;
+                    color: root.active || root.peer.invite ? Theme.text : Theme.text-soft;
+                    font-size: 12px;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.peer.invite ? @tr("veut te parler · rejoindre") : root.peer.address + (root.peer.busy ? @tr(" · occupé") : (root.peer.present ? "" : @tr(" · absent")));
+                    color: root.peer.invite ? Theme.accent : Theme.text-muted;
+                    font-size: 11px;
+                    overflow: elide;
+                }
             }
+            if root.peer.favorite: Icon { source: Icons.star; size: 13px; color: Theme.accent; y: (parent.height - self.height) / 2; opacity: root.fold; }
         }
-        if root.peer.favorite: Icon { source: Icons.star; size: 13px; color: Theme.accent; y: (parent.height - self.height) / 2; opacity: root.fold; }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
         double-clicked => { root.double-clicked(); }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                root.context-requested(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
     }
 }
 
@@ -96,12 +131,16 @@ component SideTitle inherits HorizontalLayout {
     in property <string> text;
     in property <string> count;
     in property <float> fold: 1;
-    opacity: root.fold;
     padding-left: 10px;
     padding-right: 10px;
     height: 26px;
-    Text { text: root.text; color: Theme.text-muted; font-size: 11px; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 1; }
-    Text { text: root.count; color: Theme.text-faint; font-size: 11px; vertical-alignment: center; }
+    // Réduite : un trait court à la place du titre (comme LaunchMe).
+    Rectangle {
+        horizontal-stretch: 1;
+        Rectangle { x: 0; width: 16px; height: 1px; background: Theme.border-strong; opacity: 1 - root.fold; }
+        Text { x: 0; width: parent.width; height: parent.height; opacity: root.fold; text: root.text; color: Theme.text-muted; font-size: 11px; letter-spacing: 1px; vertical-alignment: center; }
+    }
+    Text { opacity: root.fold; text: root.count; color: Theme.text-faint; font-size: 11px; vertical-alignment: center; }
 }
 
 // Intitulé à gauche, valeur ou contrôle à droite, sur une ligne.
@@ -179,10 +218,40 @@ export component AppWindow inherits Window {
     in-out property <string> selected-address;
     in property <PeerView> selected-peer;
     callback select-peer(string);
-    callback add-address(string);
     callback toggle-favorite(string);
-    in-out property <string> address-input;
-    in property <string> address-error;
+    // Fenêtre « ajouter / personnaliser un ordinateur » et menu du clic droit.
+    in-out property <bool> machine-dialog-open;
+    property <bool> machine-adding;
+    property <string> machine-address;
+    property <string> machine-name;
+    property <string> machine-known;
+    property <int> machine-icon;
+    property <int> machine-color: -1;
+    property <bool> peer-menu-open;
+    property <PeerView> menu-peer;
+    property <length> peer-menu-x;
+    property <length> peer-menu-y;
+    callback save-machine(string, string, int, int, bool);
+    callback forget-machine(string);
+    function open-machine(p: PeerView, adding: bool) {
+        root.machine-adding = adding;
+        root.machine-address = adding ? "" : p.address;
+        root.machine-name = adding ? "" : p.custom-name;
+        root.machine-known = adding ? "" : p.known-name;
+        root.machine-icon = adding ? 0 : p.icon;
+        root.machine-color = adding ? -1 : p.color-index;
+        root.address-error = "";
+        root.peer-menu-open = false;
+        root.machine-dialog-open = true;
+    }
+    function show-peer-menu(p: PeerView, x: length, y: length) {
+        root.select-peer(p.address);
+        root.menu-peer = p;
+        root.peer-menu-x = x;
+        root.peer-menu-y = y;
+        root.peer-menu-open = true;
+    }
+    in-out property <string> address-error;
 
     // ---- connexion ----
     // 0 non connecté, 1 en attente de l'autre, 2 en conversation.
@@ -281,6 +350,8 @@ export component AppWindow inherits Window {
     keys := FocusScope {
         key-pressed(e) => {
             if (e.text == Key.Escape) {
+                if (root.machine-dialog-open) { root.machine-dialog-open = false; return accept; }
+                if (root.peer-menu-open) { root.peer-menu-open = false; return accept; }
                 if (root.settings-open) { root.settings-open = false; return accept; }
                 if (root.menu-open) { root.menu-open = false; return accept; }
                 return reject;
@@ -316,25 +387,26 @@ export component AppWindow inherits Window {
                     width: parent.width - 2px;
                     height: parent.height - 2px;
                     clip: true;
-                // Contenu à pleine largeur : réduite, la barre le recouvre
-                // (rien ne se réorganise pendant l'animation).
+                // Les lignes suivent la largeur de la barre (fond en carré une
+                // fois réduite) ; leur contenu est posé à pleine largeur et rogné.
                 VerticalLayout {
                     x: -1px;
                     y: -1px;
-                    width: 232px;
+                    width: parent.width + 2px;
                     height: parent.height + 2px;
-                    padding: 8px;
+                    padding: 10px;
                     padding-top: 12px;
                     spacing: 4px;
-                    // Logo : lien vers GitHub ; il s'efface quand la barre se réduit.
+                    // Logo (le dessin seul, sans fond carré) : lien vers GitHub ;
+                    // il s'efface quand la barre se réduit.
                     Rectangle {
                         height: 32px;
                         HorizontalLayout {
                             x: 6px;
-                            spacing: 10px;
+                            spacing: 8px;
                             alignment: start;
                             opacity: root.fold;
-                            Image { source: @image-url("../../../assets/icons/speaktome.png"); width: 24px; height: 24px; y: (parent.height - self.height) / 2; }
+                            Image { source: Icons.logo; width: 22px; height: 22px; y: (parent.height - self.height) / 2; }
                             Text { text: "SpeakToMe"; color: logo-ta.has-hover ? Theme.accent : Theme.text; font-size: 15px; font-weight: 800; vertical-alignment: center; }
                         }
                         logo-ta := TouchArea {
@@ -353,7 +425,6 @@ export component AppWindow inherits Window {
                         content-height: net-list.preferred-height;
                         net-list := VerticalLayout {
                             spacing: 2px;
-                            padding-right: 2px;
                             alignment: start;
                             for p in root.peers: PeerRow {
                                 peer: p;
@@ -362,19 +433,26 @@ export component AppWindow inherits Window {
                                 connected: root.connected-here(p.address);
                                 clicked => { root.select-peer(p.address); }
                                 double-clicked => { root.connect(p.address); }
+                                context-requested(x, y) => { root.show-peer-menu(p, x, y); }
                             }
-                            if root.peers.length == 0: Text {
-                                text: @tr("Recherche des ordinateurs SpeakToMe du réseau local…");
-                                color: Theme.text-faint;
-                                font-size: 11px;
-                                wrap: word-wrap;
-                                opacity: root.fold;
+                            if root.peers.length == 0: Rectangle {
+                                height: empty-net.preferred-height;
+                                clip: true;
+                                empty-net := Text {
+                                    x: 0;
+                                    width: 200px;
+                                    text: @tr("Recherche des ordinateurs SpeakToMe du réseau local…");
+                                    color: Theme.text-faint;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                    opacity: root.fold;
+                                }
                             }
                         }
                     }
                     SideTitle { text: @tr("favoris"); count: root.favorites.length; fold: root.fold; }
                     Flickable {
-                        height: min(fav-list.preferred-height, 140px);
+                        height: min(fav-list.preferred-height, 160px);
                         viewport-width: self.width;
                         content-height: fav-list.preferred-height;
                         fav-list := VerticalLayout {
@@ -387,45 +465,40 @@ export component AppWindow inherits Window {
                                 connected: root.connected-here(p.address);
                                 clicked => { root.select-peer(p.address); }
                                 double-clicked => { root.connect(p.address); }
+                                context-requested(x, y) => { root.show-peer-menu(p, x, y); }
                             }
-                            if root.favorites.length == 0: Text {
-                                text: @tr("Étoile sur un ordinateur pour le garder ici.");
-                                color: Theme.text-faint;
-                                font-size: 11px;
-                                wrap: word-wrap;
-                                opacity: root.fold;
+                            if root.favorites.length == 0: Rectangle {
+                                height: empty-fav.preferred-height;
+                                clip: true;
+                                empty-fav := Text {
+                                    x: 0;
+                                    width: 200px;
+                                    text: @tr("Étoile sur un ordinateur pour le garder ici.");
+                                    color: Theme.text-faint;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                    opacity: root.fold;
+                                }
                             }
                         }
                     }
-                    Rectangle { height: 8px; }
-                    // Bouton « + » à gauche : il reste visible dans la barre
-                    // réduite (un clic la déplie pour saisir l'adresse).
-                    HorizontalLayout {
-                        spacing: 6px;
-                        padding-left: 3px;
-                        IconButton {
-                            icon: Icons.plus;
-                            width: 34px;
-                            height: 34px;
-                            clicked => {
-                                    if (root.sidebar-compact) {
-                                        root.toggle-sidebar();
-                                        addr.focus();
-                                    } else if (root.address-input == "") {
-                                        addr.focus();
-                                    } else {
-                                        root.add-address(root.address-input);
-                                    }
-                            }
+                    Rectangle { height: 6px; }
+                    // « + ajouter un ordinateur », comme « ajouter un jeu » de LaunchMe :
+                    // l'icône reste dans la barre réduite.
+                    Rectangle {
+                        height: 34px;
+                        background: add-ta.has-hover ? Theme.hover : transparent;
+                        border-radius: Theme.small-radius;
+                        clip: true;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            spacing: 10px;
+                            alignment: start;
+                            Icon { source: Icons.plus; size: 16px; color: Theme.accent; y: (parent.height - self.height) / 2; }
+                            Text { opacity: root.fold; text: @tr("ajouter un ordinateur"); color: Theme.accent; vertical-alignment: center; }
                         }
-                        addr := TextField {
-                            opacity: root.fold;
-                            text <=> root.address-input;
-                            placeholder: @tr("ajouter une adresse IP");
-                            accepted(t) => { root.add-address(t); }
-                        }
+                        add-ta := TouchArea { mouse-cursor: pointer; clicked => { root.open-machine(root.menu-peer, true); } }
                     }
-                    if root.address-error != "": Text { text: root.address-error; color: Theme.danger; font-size: 11px; wrap: word-wrap; opacity: root.fold; }
                 }
                 // Bouton « / » : à droite du logo, il se centre au-dessus des
                 // points en suivant le bord de la barre.
@@ -858,6 +931,69 @@ export component AppWindow inherits Window {
             Rectangle { height: 1px; background: Theme.border; }
             MenuEntry { text: @tr("quitter SpeakToMe"); icon: Icons.power; danger: true; clicked => { root.menu-open = false; root.quit(); } }
         }
+    }
+
+    // ================= clic droit sur un ordinateur =================
+    if root.peer-menu-open: TouchArea {
+        clicked => { root.peer-menu-open = false; }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) { root.peer-menu-open = false; }
+        }
+    }
+    if root.peer-menu-open: Rectangle {
+        width: min(320px, max(230px, peer-entries.preferred-width));
+        height: peer-entries.preferred-height;
+        x: min(root.peer-menu-x, root.width - self.width - 8px);
+        y: min(root.peer-menu-y, root.height - self.height - 8px);
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        background: Theme.popup;
+        drop-shadow-blur: 40px;
+        drop-shadow-offset-y: 18px;
+        drop-shadow-color: #00000099;
+        TouchArea { }
+        peer-entries := VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                Text { text: root.menu-peer.name; color: Theme.text-muted; font-size: 11px; height: 24px; vertical-alignment: center; overflow: elide; }
+            }
+            if !root.connected-here(root.menu-peer.address): MenuEntry {
+                text: root.menu-peer.invite ? @tr("rejoindre") : @tr("se connecter");
+                icon: Icons.phone;
+                icon-color: Theme.accent;
+                clicked => { root.peer-menu-open = false; root.connect(root.menu-peer.address); }
+            }
+            MenuEntry { text: @tr("personnaliser…"); icon: Icons.pencil; clicked => { root.open-machine(root.menu-peer, false); } }
+            MenuEntry {
+                text: root.menu-peer.favorite ? @tr("retirer des favoris") : @tr("ajouter aux favoris");
+                icon: Icons.star;
+                icon-color: Theme.accent;
+                clicked => { root.peer-menu-open = false; root.toggle-favorite(root.menu-peer.address); }
+            }
+            if root.menu-peer.favorite || root.menu-peer.custom-name != "" || root.menu-peer.icon != 0 || root.menu-peer.has-tint: Rectangle { height: 1px; background: Theme.border; }
+            if root.menu-peer.favorite || root.menu-peer.custom-name != "" || root.menu-peer.icon != 0 || root.menu-peer.has-tint: MenuEntry {
+                text: @tr("oublier cet ordinateur");
+                icon: Icons.trash;
+                danger: true;
+                clicked => { root.peer-menu-open = false; root.forget-machine(root.menu-peer.address); }
+            }
+        }
+    }
+
+    if root.machine-dialog-open: MachineDialog {
+        adding: root.machine-adding;
+        address <=> root.machine-address;
+        name <=> root.machine-name;
+        known-name: root.machine-known;
+        icon-index <=> root.machine-icon;
+        color-index <=> root.machine-color;
+        error: root.address-error;
+        save => { root.save-machine(root.machine-address, root.machine-name, root.machine-icon, root.machine-color, root.machine-adding); }
+        cancel => { root.machine-dialog-open = false; }
     }
 
     // ================= paramètres =================

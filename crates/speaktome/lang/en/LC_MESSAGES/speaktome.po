@@ -380,3 +380,51 @@ msgstr "shift F5"
 
 msgid "relancer SpeakToMe (aussi maj + clic sur ⟳)"
 msgstr "restart SpeakToMe (also shift + click on ⟳)"
+
+msgid "Ordinateur"
+msgstr "Computer"
+
+msgid "adresse IP"
+msgstr "IP address"
+
+msgid "ajouter"
+msgstr "add"
+
+msgid "ajouter aux favoris"
+msgstr "add to favorites"
+
+msgid "ajouter un ordinateur"
+msgstr "add a computer"
+
+msgid "annuler"
+msgstr "cancel"
+
+msgid "couleur"
+msgstr "color"
+
+msgid "enregistrer"
+msgstr "save"
+
+msgid "icône"
+msgstr "icon"
+
+msgid "nom"
+msgstr "name"
+
+msgid "nom annoncé sur le réseau"
+msgstr "name announced on the network"
+
+msgid "nouvel ordinateur"
+msgstr "new computer"
+
+msgid "oublier cet ordinateur"
+msgstr "forget this computer"
+
+msgid "personnaliser"
+msgstr "customize"
+
+msgid "personnaliser…"
+msgstr "customize…"
+
+msgid "retirer des favoris"
+msgstr "remove from favorites"

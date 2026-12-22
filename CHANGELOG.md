@@ -7,6 +7,22 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+### Ajouté
+
+- **Clic droit sur un ordinateur** : se connecter (ou rejoindre), personnaliser,
+  favori, oublier, comme le menu des jeux de LaunchMe.
+- **Personnaliser un ordinateur**, tout en un : nom affiché, icône (écran,
+  portable, tour, console…) et couleur.
+- « + ajouter un ordinateur » ouvre la même fenêtre (adresse IP, nom, icône,
+  couleur) à la place du champ en bas de la barre.
+
+### Modifié
+
+- Barre de gauche au format de LaunchMe : chaque ordinateur a son icône (avec
+  une pastille : verte en conversation, violette s'il veut te parler) ;
+  réduite, il ne reste que les icônes, en carrés, séparées par un trait.
+- Logo de la barre : le dessin seul, sans son fond carré.
+
 ## [1.1.0] — 2026-12-22 · Barre réduite
 
 ### Ajouté
