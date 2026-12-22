@@ -7,6 +7,15 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+## [1.0.1] — 2026-12-22 · Au centre
+
+### Corrigé
+
+- **Fenêtre au centre de l'écran** à l'ouverture, et aussi à la première
+  ouverture depuis la zone de notification (démarrage automatique) : elle ne
+  s'affiche plus en décalé. Ensuite, elle revient là où tu l'avais laissée
+  (comme LaunchMe).
+
 ## [1.0.0] — 2026-12-22 · Première version officielle
 
 ### Corrigé
