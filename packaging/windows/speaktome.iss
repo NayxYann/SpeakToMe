@@ -87,6 +87,22 @@ begin
   Result := (not WizardSilent) or (not WasInstalled) or FileExists(ExpandConstant('{autodesktop}\SpeakToMe.lnk'));
 end;
 
+// Désinstallation « tout supprimer » lancée depuis SpeakToMe : un fichier repère
+// est posé dans le dossier des données ; on supprime alors ce dossier à la
+// fin. Sans repère (désinstallation depuis Windows, ou « garder mes réglages »),
+// les données restent. Même nom que PURGE_MARKER (crates/speaktome/src/uninstall.rs).
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Data: String;
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    Data := ExpandConstant('{userappdata}\SpeakToMe');
+    if FileExists(Data + '\desinstallation-complete') then
+      DelTree(Data, True, True, True);
+  end;
+end;
+
 [Run]
 ; Pas de « skipifsilent » : après une mise à jour silencieuse, SpeakToMe redémarre tout seul.
 Filename: "{app}\speaktome.exe"; Description: "{cm:LaunchProgram,SpeakToMe}"; Flags: nowait postinstall

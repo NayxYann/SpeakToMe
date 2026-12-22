@@ -1,0 +1,200 @@
+// Ajouter ou personnaliser un ordinateur : nom, icône, couleur, tout en un
+// (comme la fenêtre des sources de LaunchMe, en plus simple).
+
+import { Theme } from "theme.slint";
+import { Icons, Icon } from "icons.slint";
+import { Btn, TextField, Swatch } from "widgets.slint";
+
+export component MachineDialog inherits Rectangle {
+    // Vrai : nouvel ordinateur (adresse à saisir) ; faux : personnaliser.
+    in property <bool> adding;
+    in-out property <string> address;
+    in-out property <string> name;
+    // Nom annoncé, montré en gris quand le champ est vide.
+    in property <string> known-name;
+    in-out property <int> icon-index: 0;
+    // -1 : aucune couleur.
+    in-out property <int> color-index: -1;
+    in property <[color]> palette: [#a78bfa, #60a5fa, #4ade80, #fbbf24, #f472b6, #f87171];
+    in property <string> error;
+    callback save();
+    callback cancel();
+
+    property <color> chosen: root.color-index >= 0 ? root.palette[root.color-index] : Theme.text-soft;
+
+    Rectangle {
+        background: Theme.scrim;
+        TouchArea { clicked => { root.cancel(); } }
+    }
+
+    Rectangle {
+        width: min(460px, root.width - 30px);
+        height: layout.preferred-height;
+        border-radius: Theme.radius;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        drop-shadow-blur: 60px;
+        drop-shadow-offset-y: 24px;
+        drop-shadow-color: #00000099;
+        TouchArea { }
+
+        Rectangle {
+            x: 12px;
+            y: -8px;
+            width: title-label.preferred-width + 12px;
+            height: 16px;
+            background: Theme.bg;
+            title-label := Text { text: root.adding ? @tr("nouvel ordinateur") : @tr("personnaliser"); color: Theme.text-muted; font-size: 12px; }
+        }
+
+        layout := VerticalLayout {
+            padding: 22px;
+            padding-top: 24px;
+            spacing: 16px;
+
+            // Aperçu : l'icône dans sa couleur, le nom à côté.
+            HorizontalLayout {
+                spacing: 12px;
+                Rectangle {
+                    width: 40px;
+                    height: 40px;
+                    border-radius: Theme.small-radius;
+                    background: Theme.field;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    Icon { source: Icons.machines[root.icon-index]; size: 20px; color: root.chosen; }
+                }
+                Text {
+                    text: root.name != "" ? root.name : (root.known-name != "" ? root.known-name : @tr("Ordinateur"));
+                    font-size: 18px;
+                    font-weight: 800;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+            }
+
+            if root.adding: VerticalLayout {
+                spacing: 6px;
+                Text { text: @tr("adresse IP"); font-size: 12px; color: Theme.text-muted; }
+                TextField {
+                    text <=> root.address;
+                    placeholder: "192.168.1.20";
+                    accepted => { root.save(); }
+                }
+            }
+
+            VerticalLayout {
+                spacing: 6px;
+                Text { text: @tr("nom"); font-size: 12px; color: Theme.text-muted; }
+                TextField {
+                    text <=> root.name;
+                    placeholder: root.known-name != "" ? root.known-name : @tr("nom annoncé sur le réseau");
+                    accepted => { root.save(); }
+                }
+            }
+
+            VerticalLayout {
+                spacing: 8px;
+                Text { text: @tr("couleur"); font-size: 12px; color: Theme.text-muted; }
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 14px;
+                        background: Theme.field;
+                        border-width: root.color-index == -1 ? 2px : 1px;
+                        border-color: root.color-index == -1 ? Theme.accent : Theme.border-strong;
+                        Text { text: "×"; color: Theme.text-muted; font-size: 14px; }
+                        TouchArea { mouse-cursor: pointer; clicked => { root.color-index = -1; } }
+                    }
+                    for c[i] in root.palette: Swatch {
+                        tint: c;
+                        selected: i == root.color-index;
+                        clicked => { root.color-index = i; }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                spacing: 8px;
+                Text { text: @tr("icône"); font-size: 12px; color: Theme.text-muted; }
+                Rectangle {
+                    property <int> per-row: 6;
+                    property <int> rows: ceil(Icons.machines.length / self.per-row);
+                    height: self.rows * 40px + (self.rows + 1) * 6px;
+                    border-radius: 5px;
+                    background: Theme.field;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    for ic[i] in Icons.machines: Rectangle {
+                        property <int> icol: mod(i, parent.per-row);
+                        property <int> irow: floor(i / parent.per-row);
+                        x: 6px + self.icol * ((parent.width - 12px) / parent.per-row);
+                        y: 6px + self.irow * (40px + 6px);
+                        width: (parent.width - 12px) / parent.per-row - 6px;
+                        height: 40px;
+                        border-radius: 5px;
+                        background: i == root.icon-index ? Theme.selected : (ic-touch.has-hover ? Theme.hover : transparent);
+                        border-width: 1px;
+                        border-color: i == root.icon-index ? Theme.accent : transparent;
+                        Icon { source: ic; size: 18px; color: i == root.icon-index ? root.chosen : Theme.text-soft; }
+                        ic-touch := TouchArea { mouse-cursor: pointer; clicked => { root.icon-index = i; } }
+                    }
+                }
+            }
+
+            if root.error != "": Text { text: root.error; color: Theme.danger; font-size: 12px; wrap: word-wrap; }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Btn { text: @tr("annuler"); clicked => { root.cancel(); } }
+                Btn { text: root.adding ? @tr("ajouter") : @tr("enregistrer"); primary: true; clicked => { root.save(); } }
+            }
+        }
+    }
+}
+
+// Confirmation d'une action définitive (désinstaller…), comme LaunchMe.
+export component ConfirmDialog inherits Rectangle {
+    in property <string> title;
+    in property <string> message;
+    in property <string> confirm-text;
+    callback confirmed();
+    callback cancel();
+
+    Rectangle {
+        background: Theme.scrim;
+        TouchArea { clicked => { root.cancel(); } }
+    }
+
+    Rectangle {
+        width: min(440px, root.width - 30px);
+        height: box.preferred-height;
+        border-radius: Theme.radius;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        drop-shadow-blur: 60px;
+        drop-shadow-offset-y: 24px;
+        drop-shadow-color: #00000099;
+        TouchArea { }
+        box := VerticalLayout {
+            padding: 22px;
+            spacing: 14px;
+            Text { text: root.title; font-size: 18px; font-weight: 800; color: Theme.text; wrap: word-wrap; }
+            Text { text: root.message; font-size: 12px; color: Theme.text-soft; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Btn { text: @tr("annuler"); clicked => { root.cancel(); } }
+                Btn { text: root.confirm-text; primary: true; clicked => { root.confirmed(); } }
+            }
+        }
+    }
+}

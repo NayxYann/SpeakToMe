@@ -134,3 +134,14 @@ Structure du code :
 Choix de version installée, thèmes multiples, menus personnalisés de la zone de
 notification, mises en page KDE / GNOME distinctes, espagnol et allemand,
 acceptation / refus d'appel.
+
+## Ordinateurs et désinstallation (1.1.1)
+
+- Clic droit sur un ordinateur : se connecter / rejoindre, personnaliser,
+  favori, oublier. Apparence par adresse (`looks` des réglages) : nom affiché,
+  icône (12 proposées), couleur (palette d'accent) ; « oublier » efface le
+  favori et l'apparence.
+- Paramètres › à propos › désinstaller : Windows lance `unins000.exe /SILENT`
+  (repère `desinstallation-complete` pour tout supprimer, lu par
+  l'installeur) ; Linux supprime l'AppImage après la fermeture. Indisponible
+  hors installeur / AppImage.

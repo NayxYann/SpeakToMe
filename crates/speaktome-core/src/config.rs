@@ -17,6 +17,22 @@ pub struct Favorite {
     pub address: String,
 }
 
+/// Apparence choisie pour un ordinateur (clic droit → personnaliser).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Look {
+    pub address: String,
+    /// Nom affiché à la place du nom annoncé (vide : celui annoncé).
+    pub name: String,
+    /// Indice dans les icônes proposées (0 : écran).
+    pub icon: u8,
+    /// Couleur « #rrggbb » (vide : couleur neutre).
+    pub color: String,
+}
+
+/// Nombre d'icônes proposées pour un ordinateur.
+pub const MACHINE_ICONS: u8 = 12;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -53,6 +69,8 @@ pub struct Config {
     pub reduce_motion: bool,
     /// Barre de gauche réduite.
     pub sidebar_compact: bool,
+    /// Noms, icônes et couleurs choisis pour les ordinateurs.
+    pub looks: Vec<Look>,
     /// Taille de fenêtre retenue.
     pub window: Option<(f32, f32)>,
 }
@@ -86,6 +104,7 @@ impl Default for Config {
             theme: 0,
             reduce_motion: false,
             sidebar_compact: false,
+            looks: Vec::new(),
             window: None,
         }
     }
@@ -135,6 +154,17 @@ impl Config {
         }
         self.name = clean_name(&self.name);
         self.favorites.dedup_by(|a, b| a.address == b.address);
+        for l in &mut self.looks {
+            l.name = clean_name(&l.name);
+            if l.icon >= MACHINE_ICONS {
+                l.icon = 0;
+            }
+            if parse_hex(&l.color).is_none() {
+                l.color.clear();
+            }
+        }
+        self.looks.retain(|l| !l.address.is_empty());
+        self.looks.dedup_by(|a, b| a.address == b.address);
         self
     }
 
@@ -156,6 +186,19 @@ impl Config {
 
     pub fn is_favorite(&self, address: &str) -> bool {
         self.favorites.iter().any(|f| f.address == address)
+    }
+
+    pub fn look(&self, address: &str) -> Option<&Look> {
+        self.looks.iter().find(|l| l.address == address)
+    }
+
+    /// Enregistre l'apparence d'un ordinateur ; une apparence par défaut
+    /// (aucun choix) n'est pas gardée.
+    pub fn set_look(&mut self, look: Look) {
+        self.looks.retain(|l| l.address != look.address);
+        if !look.name.is_empty() || look.icon != 0 || !look.color.is_empty() {
+            self.looks.push(look);
+        }
     }
 }
 

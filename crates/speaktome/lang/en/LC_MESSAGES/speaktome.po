@@ -380,3 +380,81 @@ msgstr "shift F5"
 
 msgid "relancer SpeakToMe (aussi maj + clic sur ⟳)"
 msgstr "restart SpeakToMe (also shift + click on ⟳)"
+
+msgid "Ordinateur"
+msgstr "Computer"
+
+msgid "adresse IP"
+msgstr "IP address"
+
+msgid "ajouter"
+msgstr "add"
+
+msgid "ajouter aux favoris"
+msgstr "add to favorites"
+
+msgid "ajouter un ordinateur"
+msgstr "add a computer"
+
+msgid "annuler"
+msgstr "cancel"
+
+msgid "couleur"
+msgstr "color"
+
+msgid "enregistrer"
+msgstr "save"
+
+msgid "icône"
+msgstr "icon"
+
+msgid "nom"
+msgstr "name"
+
+msgid "nom annoncé sur le réseau"
+msgstr "name announced on the network"
+
+msgid "nouvel ordinateur"
+msgstr "new computer"
+
+msgid "oublier cet ordinateur"
+msgstr "forget this computer"
+
+msgid "personnaliser"
+msgstr "customize"
+
+msgid "personnaliser…"
+msgstr "customize…"
+
+msgid "retirer des favoris"
+msgstr "remove from favorites"
+
+msgid "DÉSINSTALLER"
+msgstr "UNINSTALL"
+
+msgid "Désinstaller SpeakToMe ?"
+msgstr "Uninstall SpeakToMe?"
+
+msgid "Désinstaller et tout supprimer ?"
+msgstr "Uninstall and delete everything?"
+
+msgid "Indisponible ici : SpeakToMe n’a pas été installé avec son installeur (Windows) ni lancé depuis son AppImage (Linux)."
+msgstr "Unavailable here: SpeakToMe was not installed with its installer (Windows) nor started from its AppImage (Linux)."
+
+msgid "Retire SpeakToMe de cet ordinateur. Tu peux garder tes réglages (favoris, noms, apparences) pour une réinstallation, ou tout supprimer : réglages, journal et démarrage avec le système."
+msgstr "Removes SpeakToMe from this computer. You can keep your settings (favorites, names, appearances) for a reinstall, or delete everything: settings, log and start with the system."
+
+msgid "SpeakToMe se ferme et se désinstalle, puis supprime ses données : réglages, favoris, apparences et journal. C’est définitif."
+msgstr "SpeakToMe closes and uninstalls itself, then deletes its data: settings, favorites, appearances and log. This cannot be undone."
+
+msgid "SpeakToMe se ferme et se désinstalle. Tes réglages restent sur cet ordinateur : une réinstallation les retrouve."
+msgstr "SpeakToMe closes and uninstalls itself. Your settings stay on this computer: a reinstall finds them again."
+
+msgid "désinstaller"
+msgstr "uninstall"
+
+msgid "désinstaller, garder mes réglages"
+msgstr "uninstall, keep my settings"
+
+msgid "tout supprimer"
+msgstr "delete everything"

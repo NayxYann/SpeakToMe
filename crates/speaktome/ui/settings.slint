@@ -24,6 +24,8 @@ export struct SettingsView {
     reduce-motion: bool,
     version: string,
     data-dir: string,
+    // Installé par l'installeur (Windows) ou lancé depuis une AppImage (Linux).
+    can-uninstall: bool,
 }
 
 component Shortcut inherits Rectangle {
@@ -60,6 +62,8 @@ export component SettingsDialog inherits Rectangle {
     callback open-link(string);
     callback open-log();
     callback open-data-dir();
+    // Désinstaller : false garde les réglages, true supprime tout (avec confirmation).
+    callback uninstall(bool);
     callback close();
 
     // Fond assombri : un clic hors de la fenêtre la ferme.
@@ -254,7 +258,7 @@ export component SettingsDialog inherits Rectangle {
                         spacing: 10px;
                         HorizontalLayout {
                             spacing: 14px;
-                            Image { source: @image-url("../../../assets/icons/speaktome.png"); width: 48px; height: 48px; }
+                            Image { source: Icons.logo; width: 44px; height: 44px; }
                             VerticalLayout {
                                 alignment: center;
                                 spacing: 4px;
@@ -287,6 +291,19 @@ export component SettingsDialog inherits Rectangle {
                             Btn { text: @tr("ouvrir le journal"); icon: Icons.file; has-icon: true; height: 32px; font-size: 12px; clicked => { root.open-log(); } }
                         }
                         Para { text: @tr("Police JetBrains Mono (OFL), icônes Lucide (ISC). RNNoise via nnnoiseless (BSD)."); }
+                        Rectangle { height: 6px; }
+                        Heading { text: @tr("DÉSINSTALLER"); }
+                        Para {
+                            text: root.s.can-uninstall
+                                ? @tr("Retire SpeakToMe de cet ordinateur. Tu peux garder tes réglages (favoris, noms, apparences) pour une réinstallation, ou tout supprimer : réglages, journal et démarrage avec le système.")
+                                : @tr("Indisponible ici : SpeakToMe n’a pas été installé avec son installeur (Windows) ni lancé depuis son AppImage (Linux).");
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Btn { text: @tr("désinstaller, garder mes réglages"); icon: Icons.download; has-icon: true; enabled: root.s.can-uninstall; height: 32px; font-size: 12px; clicked => { root.uninstall(false); } }
+                            Btn { text: @tr("tout supprimer"); icon: Icons.trash; has-icon: true; enabled: root.s.can-uninstall; height: 32px; font-size: 12px; clicked => { root.uninstall(true); } }
+                        }
                     }
                 }
             }

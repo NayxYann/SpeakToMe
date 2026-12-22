@@ -75,6 +75,13 @@
 - [x] Barre de gauche réductible, animation fluide (comme LaunchMe).
 - [x] Logo et bouton « SPEAKTOME » : liens vers GitHub.
 
+## Publié — v1.1.1 « à ta façon »
+
+- [x] Barre de gauche au format de LaunchMe (icônes, carrés en barre réduite).
+- [x] Clic droit sur un ordinateur ; nom, icône et couleur personnalisables.
+- [x] Désinstaller (garder les réglages ou tout supprimer), comme LaunchMe 1.1.7.
+- [x] Logo sans fond carré.
+
 ## Ensuite
 
 - [ ] Retours sur du vrai matériel (Windows et Linux, micros stéréo, pare-feu).

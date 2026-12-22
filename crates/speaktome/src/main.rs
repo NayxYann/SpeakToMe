@@ -7,6 +7,7 @@ mod logger;
 mod net;
 mod system;
 mod tray;
+mod uninstall;
 mod updater;
 
 use std::cell::RefCell;
@@ -71,8 +72,16 @@ impl App {
         }
     }
 
-    /// Nom connu pour une adresse : annonce, favori, sinon l'adresse.
+    /// Nom affiché : celui choisi (clic droit), sinon le nom connu.
     fn name_of(&self, address: &str) -> String {
+        match self.config.look(address) {
+            Some(l) if !l.name.is_empty() => l.name.clone(),
+            _ => self.known_name(address),
+        }
+    }
+
+    /// Nom connu pour une adresse : annonce, favori, sinon l'adresse.
+    fn known_name(&self, address: &str) -> String {
         self.invites
             .iter()
             .find(|i| i.address.to_string() == address)
@@ -95,8 +104,21 @@ impl App {
 
     fn peer_view(&self, address: &str) -> PeerView {
         let peer = self.peers.iter().find(|p| p.address.to_string() == address);
+        let look = self.config.look(address).cloned().unwrap_or_default();
+        let tint = config::parse_hex(&look.color);
         PeerView {
             name: self.name_of(address).into(),
+            custom_name: look.name.into(),
+            known_name: self.known_name(address).into(),
+            icon: i32::from(look.icon),
+            has_tint: tint.is_some(),
+            tint: tint.map_or(Color::from_rgb_u8(0, 0, 0), |(r, g, b)| {
+                Color::from_rgb_u8(r, g, b)
+            }),
+            color_index: config::ACCENTS
+                .iter()
+                .position(|a| a.eq_ignore_ascii_case(&look.color))
+                .map_or(-1, |i| i as i32),
             address: address.into(),
             present: peer.is_some(),
             busy: peer.is_some_and(|p| p.busy),
@@ -573,6 +595,7 @@ fn apply_settings(ui: &AppWindow, app: &App) {
         reduce_motion: c.reduce_motion,
         version: VERSION.into(),
         data_dir: paths::data_dir().display().to_string().into(),
+        can_uninstall: !app.demo && uninstall::target().is_some(),
     });
 }
 
@@ -757,23 +780,93 @@ fn wire_callbacks(ui: &AppWindow, app: &Rc<RefCell<App>>) {
     }
     {
         let (ui_weak, app) = (ui.as_weak(), app.clone());
-        ui.on_add_address(move |text| {
+        // Fenêtre « ajouter / personnaliser un ordinateur ». Ajouté : il va
+        // dans les favoris. Couleur : indice de la palette, -1 aucune.
+        ui.on_save_machine(move |address, name, icon, color, adding| {
             let ui = ui_weak.unwrap();
-            match parse_lan_address(&text) {
-                Some(ip) => {
-                    let address = ip.to_string();
-                    add_favorite(&mut app.borrow_mut(), &address);
-                    ui.set_address_input("".into());
-                    ui.set_address_error("".into());
-                    ui.set_selected_address(address.into());
-                    schedule_save();
-                    refresh_lists(&ui, &app.borrow());
-                    update_tray_menu(&app.borrow());
+            let address = if adding {
+                match parse_lan_address(&address) {
+                    Some(ip) => ip.to_string(),
+                    None => {
+                        ui.set_address_error(
+                            tr("Adresse IPv4 du réseau local attendue (ex. 192.168.1.20).").into(),
+                        );
+                        return;
+                    }
                 }
-                None => ui.set_address_error(
-                    tr("Adresse IPv4 du réseau local attendue (ex. 192.168.1.20).").into(),
-                ),
+            } else {
+                address.to_string()
+            };
+            {
+                let mut a = app.borrow_mut();
+                if adding {
+                    add_favorite(&mut a, &address);
+                }
+                a.config.set_look(config::Look {
+                    address: address.clone(),
+                    name: config::clean_name(&name),
+                    icon: u8::try_from(icon)
+                        .unwrap_or(0)
+                        .min(config::MACHINE_ICONS - 1),
+                    color: usize::try_from(color)
+                        .ok()
+                        .and_then(|i| config::ACCENTS.get(i))
+                        .map(|c| c.to_string())
+                        .unwrap_or_default(),
+                });
+                // Le favori garde le nom affiché (liste du menu de notification).
+                let shown = a.name_of(&address);
+                if let Some(f) = a.config.favorites.iter_mut().find(|f| f.address == address) {
+                    f.name = shown;
+                }
             }
+            ui.set_address_error("".into());
+            ui.set_machine_dialog_open(false);
+            if adding {
+                ui.set_selected_address(address.into());
+            }
+            schedule_save();
+            refresh_lists(&ui, &app.borrow());
+            update_tray_menu(&app.borrow());
+        });
+    }
+    {
+        let (ui_weak, app) = (ui.as_weak(), app.clone());
+        // Désinstaller (paramètres › à propos), après confirmation.
+        ui.on_uninstall({
+            let ui_weak = ui_weak.clone();
+            let app = app.clone();
+            move |full| {
+                let ui = ui_weak.unwrap();
+                if app.borrow().demo {
+                    ui.set_status_message(tr("mode démonstration : rien n’est désinstallé").into());
+                    return;
+                }
+                match uninstall::start(full) {
+                    Ok(()) => {
+                        log::info!("désinstallation lancée (tout supprimer : {full})");
+                        let _ = slint::quit_event_loop();
+                    }
+                    Err(e) => {
+                        log::warn!("désinstallation impossible : {e}");
+                        ui.set_status_message(
+                            format!("{} ({e})", tr("désinstallation impossible")).into(),
+                        );
+                    }
+                }
+            }
+        });
+        // Oublier : retiré des favoris, apparence effacée.
+        ui.on_forget_machine(move |address| {
+            let ui = ui_weak.unwrap();
+            {
+                let mut a = app.borrow_mut();
+                a.config.favorites.retain(|f| f.address != address.as_str());
+                a.config.looks.retain(|l| l.address != address.as_str());
+            }
+            schedule_save();
+            refresh_lists(&ui, &app.borrow());
+            update_tray_menu(&app.borrow());
         });
     }
     {
@@ -1267,6 +1360,20 @@ fn demo_fill(ui: &AppWindow, app: &Rc<RefCell<App>>, args: &[String]) {
         Favorite {
             name: "Grenier".into(),
             address: "192.168.1.77".into(),
+        },
+    ];
+    a.config.looks = vec![
+        config::Look {
+            address: "192.168.1.44".into(),
+            icon: 1,
+            color: config::ACCENTS[4].into(),
+            ..Default::default()
+        },
+        config::Look {
+            address: "192.168.1.20".into(),
+            icon: 4,
+            color: config::ACCENTS[2].into(),
+            ..Default::default()
         },
     ];
     a.inputs = vec![
