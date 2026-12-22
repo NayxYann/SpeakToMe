@@ -7,6 +7,22 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+## [1.0.0] — 2026-12-22 · Première version officielle
+
+### Corrigé
+
+- **Saccades d'une dizaine de secondes** quand la fenêtre est cachée ou en
+  arrière-plan (Windows 11) : Windows bridait SpeakToMe (« mode efficacité »)
+  et ignorait sa minuterie fine. Le bridage est maintenant refusé, et la
+  minuterie de Windows passe à 1 ms pendant une conversation.
+- Les raccourcis clavier fonctionnent dès l'ouverture de la fenêtre, sans
+  clic préalable.
+
+### Ajouté
+
+- **F5** : chercher une mise à jour (comme ⟳).
+- **Maj + F5** ou **Maj + clic sur ⟳** : relancer complètement SpeakToMe.
+
 ## [0.3.4-alpha.1] — 2026-12-17 · Équilibré
 
 ### Modifié

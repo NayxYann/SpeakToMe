@@ -371,3 +371,12 @@ msgstr "system default"
 
 msgid "rétablir le micro"
 msgstr "unmute the microphone"
+
+msgid "chercher une mise à jour"
+msgstr "check for updates"
+
+msgid "maj F5"
+msgstr "shift F5"
+
+msgid "relancer SpeakToMe (aussi maj + clic sur ⟳)"
+msgstr "restart SpeakToMe (also shift + click on ⟳)"

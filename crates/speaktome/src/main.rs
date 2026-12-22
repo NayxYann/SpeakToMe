@@ -186,6 +186,9 @@ fn main() {
         return;
     }
 
+    if !demo {
+        engine::priority::keep_full_speed();
+    }
     let config = if demo {
         Config::default()
     } else {
@@ -325,6 +328,24 @@ fn main() {
         system::release_instance();
     }
     log::info!("SpeakToMe fermé");
+    if RESTART.load(std::sync::atomic::Ordering::Relaxed) {
+        relaunch(&args);
+    }
+}
+
+/// Demandée par Maj + F5 : relance après la fermeture propre (ports libérés).
+static RESTART: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn relaunch(args: &[String]) {
+    // Dans une AppImage, l'exécutable vit dans un montage qui disparaît.
+    let exe = std::env::var_os("APPIMAGE")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::current_exe().ok());
+    let Some(exe) = exe else { return };
+    let rest = args.iter().skip(1).filter(|a| *a != system::AUTOSTART_ARG);
+    if let Err(e) = std::process::Command::new(exe).args(rest).spawn() {
+        log::error!("relance impossible : {e}");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -933,6 +954,17 @@ fn wire_callbacks(ui: &AppWindow, app: &Rc<RefCell<App>>) {
     });
     {
         let (ui_weak, app) = (ui.as_weak(), app.clone());
+        ui.on_restart_app({
+            let (ui_weak, app) = (ui_weak.clone(), app.clone());
+            move || {
+                log::info!("relance demandée");
+                if let Some(ui) = ui_weak.upgrade() {
+                    remember_window_size(&ui, &mut app.borrow_mut());
+                }
+                RESTART.store(true, std::sync::atomic::Ordering::Relaxed);
+                let _ = slint::quit_event_loop();
+            }
+        });
         ui.on_quit(move || {
             if let Some(ui) = ui_weak.upgrade() {
                 remember_window_size(&ui, &mut app.borrow_mut());
