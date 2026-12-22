@@ -51,6 +51,8 @@ pub struct Config {
     /// Thème : 0 comme le système, 1 clair, 2 sombre.
     pub theme: u8,
     pub reduce_motion: bool,
+    /// Barre de gauche réduite.
+    pub sidebar_compact: bool,
     /// Taille de fenêtre retenue.
     pub window: Option<(f32, f32)>,
 }
@@ -83,6 +85,7 @@ impl Default for Config {
             accent_custom: None,
             theme: 0,
             reduce_motion: false,
+            sidebar_compact: false,
             window: None,
         }
     }

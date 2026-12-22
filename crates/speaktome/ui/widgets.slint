@@ -8,6 +8,8 @@ import { Icon, Icons } from "icons.slint";
 // Panneau encadré avec son nom posé sur la bordure (style « terminal »).
 export component Panel inherits Rectangle {
     in property <string> label;
+    // Fondu du titre (barre de gauche qui se replie), comme LaunchMe.
+    in property <float> label-opacity: 1;
     background: Theme.panel;
     border-width: 1px;
     border-color: Theme.border;
@@ -15,13 +17,19 @@ export component Panel inherits Rectangle {
 
     @children
 
-    if root.label != "": Rectangle {
+    // Pendant le fondu, la pastille se resserre (au lieu de devenir
+    // transparente et de laisser voir la bordure à travers le titre).
+    if root.label != "" && root.label-opacity > 0: Rectangle {
         x: 12px;
         y: -8px;
-        width: label-text.preferred-width + 12px;
+        width: (label-text.preferred-width + 12px) * root.label-opacity;
+        clip: true;
         height: 16px;
         background: Theme.bg;
         label-text := Text {
+            x: 6px;
+            width: self.preferred-width;
+            opacity: root.label-opacity;
             text: root.label;
             color: Theme.text-muted;
             font-size: 12px;
@@ -302,6 +310,7 @@ export component TextField inherits Rectangle {
     callback edited(string);
     callback accepted(string);
     out property <bool> has-focus: input.has-focus;
+    forward-focus: input;
     public function set-text(t: string) { input.text = t; }
     height: 34px;
     horizontal-stretch: 1;

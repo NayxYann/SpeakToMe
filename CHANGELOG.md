@@ -7,6 +7,18 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+## [1.1.0] — 2026-12-22 · Barre réduite
+
+### Ajouté
+
+- **Barre de gauche réduite** (bouton « / », comme LaunchMe) : elle se
+  replie et se déplie en douceur (300 ms), d'une seule animation. Les points
+  des ordinateurs ne bougent pas, les textes s'effacent, le bouton « + » reste
+  (un clic déplie la barre pour saisir une adresse). L'état est retenu, sans
+  animation au démarrage.
+- Le logo SpeakToMe et le bouton violet « SPEAKTOME » en bas ouvrent la page
+  GitHub.
+
 ## [1.0.2] — 2026-12-22 · Touche F5
 
 ### Modifié

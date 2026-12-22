@@ -303,8 +303,26 @@ fn main() {
     } else {
         0
     };
+    ui.set_sidebar_compact(app.borrow().config.sidebar_compact);
+    {
+        let app = app.clone();
+        ui.on_sidebar_compact_changed(move |v| {
+            let mut a = app.borrow_mut();
+            a.config.sidebar_compact = v;
+            save_now(&a);
+        });
+    }
     ui.show().expect("affichage de la fenêtre");
     center_window(&ui);
+    {
+        // L'état mémorisé s'affiche sans animation ; ensuite, ça glisse.
+        let ui_weak = ui.as_weak();
+        slint::Timer::single_shot(Duration::from_millis(400), move || {
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_sidebar_animated(true);
+            }
+        });
+    }
     if start_mode == 1 {
         ui.window().set_minimized(true);
     }
