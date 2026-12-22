@@ -44,12 +44,14 @@ component PeerRow inherits Rectangle {
     in property <bool> connected;
     callback clicked();
     callback double-clicked();
+    // 1 dépliée, 0 réduite (barre de gauche).
+    in property <float> fold: 1;
     height: 38px;
     border-radius: Theme.small-radius;
     background: root.active ? Theme.selected : (ta.has-hover ? Theme.hover : transparent);
     if root.active: Rectangle { x: 0; width: 2px; background: Theme.accent; }
     HorizontalLayout {
-        padding-left: 10px;
+        padding-left: 16px;
         padding-right: 10px;
         spacing: 10px;
         Rectangle {
@@ -66,6 +68,7 @@ component PeerRow inherits Rectangle {
             alignment: center;
             spacing: 2px;
             horizontal-stretch: 1;
+            opacity: root.fold;
             Text {
                 text: root.peer.name;
                 color: root.active || root.peer.invite ? Theme.text : Theme.text-soft;
@@ -79,7 +82,7 @@ component PeerRow inherits Rectangle {
                 overflow: elide;
             }
         }
-        if root.peer.favorite: Icon { source: Icons.star; size: 13px; color: Theme.accent; y: (parent.height - self.height) / 2; }
+        if root.peer.favorite: Icon { source: Icons.star; size: 13px; color: Theme.accent; y: (parent.height - self.height) / 2; opacity: root.fold; }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -92,6 +95,8 @@ component PeerRow inherits Rectangle {
 component SideTitle inherits HorizontalLayout {
     in property <string> text;
     in property <string> count;
+    in property <float> fold: 1;
+    opacity: root.fold;
     padding-left: 10px;
     padding-right: 10px;
     height: 26px;
@@ -250,6 +255,19 @@ export component AppWindow inherits Window {
     // Maj + F5 ou Maj + clic sur ⟳ : relance complète de l'app.
     callback restart-app();
     callback open-link(string);
+
+    // Barre de gauche réduite (comme LaunchMe) : une seule animation, `fold`,
+    // pilote tout ; la partie droite se rabat, les points ne bougent pas.
+    in-out property <bool> sidebar-compact;
+    // Faux au démarrage : l'état mémorisé ne s'anime pas.
+    in property <bool> sidebar-animated;
+    property <float> fold: root.sidebar-compact ? 0 : 1;
+    animate fold { duration: root.sidebar-animated && !Theme.reduce-motion ? 300ms : 0ms; easing: ease-in-out; }
+    callback sidebar-compact-changed(bool);
+    function toggle-sidebar() {
+        root.sidebar-compact = !root.sidebar-compact;
+        root.sidebar-compact-changed(root.sidebar-compact);
+    }
     callback open-log();
     callback open-data-dir();
     callback quit();
@@ -289,22 +307,49 @@ export component AppWindow inherits Window {
             // ================= barre de gauche =================
             Panel {
                 label: "speaktome";
-                width: 232px;
+                label-opacity: root.fold;
+                width: 56px + 176px * root.fold;
+                // Rogne à l'intérieur de la bordure (le titre, posé dessus, reste entier).
+                Rectangle {
+                    x: 1px;
+                    y: 1px;
+                    width: parent.width - 2px;
+                    height: parent.height - 2px;
+                    clip: true;
+                // Contenu à pleine largeur : réduite, la barre le recouvre
+                // (rien ne se réorganise pendant l'animation).
                 VerticalLayout {
+                    x: -1px;
+                    y: -1px;
+                    width: 232px;
+                    height: parent.height + 2px;
                     padding: 8px;
                     padding-top: 12px;
                     spacing: 4px;
-                    HorizontalLayout {
-                        padding-left: 6px;
-                        spacing: 10px;
+                    // Logo : lien vers GitHub ; il s'efface quand la barre se réduit.
+                    Rectangle {
                         height: 32px;
-                        Image { source: @image-url("../../../assets/icons/speaktome.png"); width: 24px; height: 24px; y: (parent.height - self.height) / 2; }
-                        Text { text: "SpeakToMe"; color: Theme.text; font-size: 15px; font-weight: 800; vertical-alignment: center; horizontal-stretch: 1; }
+                        HorizontalLayout {
+                            x: 6px;
+                            spacing: 10px;
+                            alignment: start;
+                            opacity: root.fold;
+                            Image { source: @image-url("../../../assets/icons/speaktome.png"); width: 24px; height: 24px; y: (parent.height - self.height) / 2; }
+                            Text { text: "SpeakToMe"; color: logo-ta.has-hover ? Theme.accent : Theme.text; font-size: 15px; font-weight: 800; vertical-alignment: center; }
+                        }
+                        logo-ta := TouchArea {
+                            x: 0;
+                            width: 140px;
+                            enabled: root.fold > 0.5;
+                            mouse-cursor: pointer;
+                            clicked => { root.open-link("https://github.com/NayxYann/SpeakToMe"); }
+                        }
                     }
                     Rectangle { height: 8px; }
-                    SideTitle { text: @tr("réseau"); count: root.peers.length; }
+                    SideTitle { text: @tr("réseau"); count: root.peers.length; fold: root.fold; }
                     Flickable {
                         vertical-stretch: 1;
+                        viewport-width: self.width;
                         content-height: net-list.preferred-height;
                         net-list := VerticalLayout {
                             spacing: 2px;
@@ -312,6 +357,7 @@ export component AppWindow inherits Window {
                             alignment: start;
                             for p in root.peers: PeerRow {
                                 peer: p;
+                                fold: root.fold;
                                 active: p.address == root.selected-address;
                                 connected: root.connected-here(p.address);
                                 clicked => { root.select-peer(p.address); }
@@ -322,18 +368,21 @@ export component AppWindow inherits Window {
                                 color: Theme.text-faint;
                                 font-size: 11px;
                                 wrap: word-wrap;
+                                opacity: root.fold;
                             }
                         }
                     }
-                    SideTitle { text: @tr("favoris"); count: root.favorites.length; }
+                    SideTitle { text: @tr("favoris"); count: root.favorites.length; fold: root.fold; }
                     Flickable {
                         height: min(fav-list.preferred-height, 140px);
+                        viewport-width: self.width;
                         content-height: fav-list.preferred-height;
                         fav-list := VerticalLayout {
                             spacing: 2px;
                             alignment: start;
                             for p in root.favorites: PeerRow {
                                 peer: p;
+                                fold: root.fold;
                                 active: p.address == root.selected-address;
                                 connected: root.connected-here(p.address);
                                 clicked => { root.select-peer(p.address); }
@@ -344,20 +393,54 @@ export component AppWindow inherits Window {
                                 color: Theme.text-faint;
                                 font-size: 11px;
                                 wrap: word-wrap;
+                                opacity: root.fold;
                             }
                         }
                     }
                     Rectangle { height: 8px; }
+                    // Bouton « + » à gauche : il reste visible dans la barre
+                    // réduite (un clic la déplie pour saisir l'adresse).
                     HorizontalLayout {
                         spacing: 6px;
+                        padding-left: 3px;
+                        IconButton {
+                            icon: Icons.plus;
+                            width: 34px;
+                            height: 34px;
+                            clicked => {
+                                    if (root.sidebar-compact) {
+                                        root.toggle-sidebar();
+                                        addr.focus();
+                                    } else if (root.address-input == "") {
+                                        addr.focus();
+                                    } else {
+                                        root.add-address(root.address-input);
+                                    }
+                            }
+                        }
                         addr := TextField {
+                            opacity: root.fold;
                             text <=> root.address-input;
                             placeholder: @tr("ajouter une adresse IP");
                             accepted(t) => { root.add-address(t); }
                         }
-                        IconButton { icon: Icons.plus; width: 34px; height: 34px; clicked => { root.add-address(root.address-input); } }
                     }
-                    if root.address-error != "": Text { text: root.address-error; color: Theme.danger; font-size: 11px; wrap: word-wrap; }
+                    if root.address-error != "": Text { text: root.address-error; color: Theme.danger; font-size: 11px; wrap: word-wrap; opacity: root.fold; }
+                }
+                // Bouton « / » : à droite du logo, il se centre au-dessus des
+                // points en suivant le bord de la barre.
+                Rectangle {
+                    x: (parent.width - self.width) / 2 + ((parent.width - self.width) / 2 - 8px) * root.fold;
+                    y: 13px;
+                    width: 28px;
+                    height: 28px;
+                    border-radius: Theme.small-radius;
+                    border-width: 1px;
+                    border-color: Theme.border-strong;
+                    background: fold-ta.has-hover ? Theme.hover : transparent;
+                    Text { text: root.sidebar-compact ? "»" : "«"; color: fold-ta.has-hover ? Theme.text : Theme.text-muted; font-size: 16px; font-weight: 800; }
+                    fold-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-sidebar(); } }
+                }
                 }
             }
 
@@ -719,10 +802,15 @@ export component AppWindow inherits Window {
             background: Theme.deep;
             Rectangle { y: 0; height: 1px; background: Theme.border; }
             HorizontalLayout {
+                // Lien vers GitHub, comme le logo.
                 Rectangle {
                     width: brand.preferred-width + 28px;
-                    background: Theme.accent;
+                    background: brand-ta.has-hover ? Theme.accent.brighter(0.15) : Theme.accent;
                     brand := Text { text: "SPEAKTOME"; color: Theme.on-accent; font-weight: 800; font-size: 12px; }
+                    brand-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open-link("https://github.com/NayxYann/SpeakToMe"); }
+                    }
                 }
                 Rectangle {
                     width: min(msg.preferred-width + 28px, 560px);

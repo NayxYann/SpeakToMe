@@ -70,6 +70,11 @@
 
 - [x] Touche F5 affichée sur le bouton ⟳ (comme LaunchMe).
 
+## Publié — v1.1.0 « barre réduite »
+
+- [x] Barre de gauche réductible, animation fluide (comme LaunchMe).
+- [x] Logo et bouton « SPEAKTOME » : liens vers GitHub.
+
 ## Ensuite
 
 - [ ] Retours sur du vrai matériel (Windows et Linux, micros stéréo, pare-feu).
