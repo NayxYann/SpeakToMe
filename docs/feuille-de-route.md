@@ -62,6 +62,10 @@
 - [x] F5 : mise à jour ; Maj + F5 ou Maj + clic sur ⟳ : relance complète.
 - [x] Raccourcis clavier actifs dès l'ouverture.
 
+## Publié — v1.0.1 « au centre »
+
+- [x] Fenêtre centrée à l'ouverture et depuis la zone de notification.
+
 ## Ensuite
 
 - [ ] Retours sur du vrai matériel (Windows et Linux, micros stéréo, pare-feu).

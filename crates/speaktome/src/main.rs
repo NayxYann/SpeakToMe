@@ -278,6 +278,9 @@ fn main() {
             let ui = ui_weak.unwrap();
             remember_window_size(&ui, &mut app.borrow_mut());
             if app.borrow().config.close_action == 1 && tray_available() {
+                if CENTERED.load(std::sync::atomic::Ordering::Relaxed) {
+                    LAST_POS.with(|p| p.set(Some(ui.window().position())));
+                }
                 return slint::CloseRequestResponse::HideWindow;
             }
             let _ = slint::quit_event_loop();
@@ -301,6 +304,7 @@ fn main() {
         0
     };
     ui.show().expect("affichage de la fenêtre");
+    center_window(&ui);
     if start_mode == 1 {
         ui.window().set_minimized(true);
     }
@@ -1041,9 +1045,76 @@ fn remember_window_size(ui: &AppWindow, app: &mut App) {
     save_now(app);
 }
 
-/// Montre la fenêtre et la passe au premier plan.
+/// Vrai une fois la fenêtre centrée (comme LaunchMe).
+static CENTERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Place la fenêtre au milieu de l'écran où elle s'ouvre. La fenêtre système
+/// n'existe qu'une fois la boucle lancée : on réessaie toutes les 20 ms (au
+/// plus 1 s), puis encore deux fois quand sa taille est réelle.
+fn center_window(ui: &AppWindow) {
+    use slint::winit_030::{WinitWindowAccessor, winit};
+    fn center(w: &winit::window::Window) {
+        let Some(monitor) = w
+            .current_monitor()
+            .or_else(|| w.primary_monitor())
+            .or_else(|| w.available_monitors().next())
+        else {
+            return;
+        };
+        let (m_pos, m_size, size) = (monitor.position(), monitor.size(), w.outer_size());
+        let x = m_pos.x + (m_size.width.saturating_sub(size.width) / 2) as i32;
+        let y = m_pos.y + (m_size.height.saturating_sub(size.height) / 2) as i32;
+        w.set_outer_position(winit::dpi::PhysicalPosition::new(x, y));
+        CENTERED.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    let ui_weak = ui.as_weak();
+    let tries = Rc::new(std::cell::Cell::new(0u32));
+    let timer = Rc::new(slint::Timer::default());
+    let timer_ref = Rc::downgrade(&timer);
+    timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(20),
+        move || {
+            tries.set(tries.get() + 1);
+            let done = ui_weak
+                .upgrade()
+                .filter(|ui| ui.window().is_visible())
+                .and_then(|ui| ui.window().with_winit_window(center))
+                .is_some();
+            if ((done && tries.get() >= 3) || tries.get() >= 50)
+                && let Some(t) = timer_ref.upgrade()
+            {
+                t.stop();
+            }
+        },
+    );
+    // Le minuteur vit jusqu'à la fin du centrage.
+    std::mem::forget(timer);
+}
+
+thread_local! {
+    /// Position de la fenêtre au moment où elle a été cachée.
+    static LAST_POS: std::cell::Cell<Option<slint::PhysicalPosition>> = const { std::cell::Cell::new(None) };
+}
+
+/// Cache la fenêtre en retenant sa position : au retour (zone de
+/// notification), elle reprend sa place au lieu de s'ouvrir en décalé.
+fn hide_window(ui: &AppWindow) {
+    if ui.window().is_visible() && CENTERED.load(std::sync::atomic::Ordering::Relaxed) {
+        LAST_POS.with(|p| p.set(Some(ui.window().position())));
+    }
+    let _ = ui.hide();
+}
+
+/// Montre la fenêtre et la passe au premier plan : à sa dernière place, ou au
+/// centre la première fois (démarrage caché dans la zone de notification).
 pub fn show_window(ui: &AppWindow) {
     let _ = ui.show();
+    if let Some(pos) = LAST_POS.with(|p| p.take()) {
+        ui.window().set_position(pos);
+    } else if !CENTERED.load(std::sync::atomic::Ordering::Relaxed) {
+        center_window(ui);
+    }
     ui.window().set_minimized(false);
     use slint::winit_030::WinitWindowAccessor;
     let _ = ui.window().with_winit_window(|w| w.focus_window());
@@ -1052,7 +1123,7 @@ pub fn show_window(ui: &AppWindow) {
 /// Cache la fenêtre dans la zone de notification (réduit si elle n'existe pas).
 pub fn hide_to_tray(ui: &AppWindow) {
     if tray_available() {
-        let _ = ui.hide();
+        hide_window(ui);
     } else {
         ui.window().set_minimized(true);
     }
@@ -1132,7 +1203,7 @@ fn on_tray_event(event: tray::TrayEvent) {
         tray::TrayEvent::Toggle => {
             if ui.window().is_visible() && !ui.window().is_minimized() {
                 remember_window_size(ui, &mut app.borrow_mut());
-                let _ = ui.hide();
+                hide_window(ui);
             } else {
                 show_window(ui);
             }
