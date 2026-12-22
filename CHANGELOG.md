@@ -7,8 +7,14 @@ GitHub sont tirées de ce fichier.
 
 ## [Non publié]
 
+## [1.1.1] — 2026-12-22 · À ta façon
+
 ### Ajouté
 
+- **Désinstaller** depuis Paramètres › à propos, comme LaunchMe : « désinstaller,
+  garder mes réglages » ou « tout supprimer » (réglages, favoris, apparences,
+  journal), avec confirmation. Le démarrage avec le système est retiré dans les
+  deux cas.
 - **Clic droit sur un ordinateur** : se connecter (ou rejoindre), personnaliser,
   favori, oublier, comme le menu des jeux de LaunchMe.
 - **Personnaliser un ordinateur**, tout en un : nom affiché, icône (écran,
@@ -21,7 +27,7 @@ GitHub sont tirées de ce fichier.
 - Barre de gauche au format de LaunchMe : chaque ordinateur a son icône (avec
   une pastille : verte en conversation, violette s'il veut te parler) ;
   réduite, il ne reste que les icônes, en carrés, séparées par un trait.
-- Logo de la barre : le dessin seul, sans son fond carré.
+- Logo (barre et « à propos ») : le dessin seul, sans son fond carré.
 
 ## [1.1.0] — 2026-12-22 · Barre réduite
 

@@ -7,6 +7,7 @@ mod logger;
 mod net;
 mod system;
 mod tray;
+mod uninstall;
 mod updater;
 
 use std::cell::RefCell;
@@ -594,6 +595,7 @@ fn apply_settings(ui: &AppWindow, app: &App) {
         reduce_motion: c.reduce_motion,
         version: VERSION.into(),
         data_dir: paths::data_dir().display().to_string().into(),
+        can_uninstall: !app.demo && uninstall::target().is_some(),
     });
 }
 
@@ -830,6 +832,30 @@ fn wire_callbacks(ui: &AppWindow, app: &Rc<RefCell<App>>) {
     }
     {
         let (ui_weak, app) = (ui.as_weak(), app.clone());
+        // Désinstaller (paramètres › à propos), après confirmation.
+        ui.on_uninstall({
+            let ui_weak = ui_weak.clone();
+            let app = app.clone();
+            move |full| {
+                let ui = ui_weak.unwrap();
+                if app.borrow().demo {
+                    ui.set_status_message(tr("mode démonstration : rien n’est désinstallé").into());
+                    return;
+                }
+                match uninstall::start(full) {
+                    Ok(()) => {
+                        log::info!("désinstallation lancée (tout supprimer : {full})");
+                        let _ = slint::quit_event_loop();
+                    }
+                    Err(e) => {
+                        log::warn!("désinstallation impossible : {e}");
+                        ui.set_status_message(
+                            format!("{} ({e})", tr("désinstallation impossible")).into(),
+                        );
+                    }
+                }
+            }
+        });
         // Oublier : retiré des favoris, apparence effacée.
         ui.on_forget_machine(move |address| {
             let ui = ui_weak.unwrap();

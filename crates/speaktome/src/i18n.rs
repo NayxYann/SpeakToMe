@@ -52,6 +52,11 @@ const EN: &[(&str, &str)] = &[
     ("micro rétabli", "microphone on"),
     ("couper le micro", "mute the microphone"),
     ("rétablir le micro", "unmute the microphone"),
+    (
+        "mode démonstration : rien n’est désinstallé",
+        "demo mode: nothing is uninstalled",
+    ),
+    ("désinstallation impossible", "uninstall failed"),
 ];
 
 static ENGLISH: AtomicBool = AtomicBool::new(false);

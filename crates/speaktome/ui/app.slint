@@ -11,7 +11,7 @@ import { ColorUtil } from "colorpicker.slint";
 import { Panel, Btn, MenuEntry, IconButton, Toggle, Choice, Slider, Select, Meter, TextField, Heading, Key } from "widgets.slint";
 import { Icons, Icon } from "icons.slint";
 import { SettingsDialog, SettingsView } from "settings.slint";
-import { MachineDialog } from "machine.slint";
+import { MachineDialog, ConfirmDialog } from "dialogs.slint";
 
 export { Theme, SettingsView, ColorUtil }
 
@@ -233,6 +233,10 @@ export component AppWindow inherits Window {
     property <length> peer-menu-y;
     callback save-machine(string, string, int, int, bool);
     callback forget-machine(string);
+    // Désinstaller (true : tout supprimer), après confirmation.
+    callback uninstall(bool);
+    property <bool> uninstall-confirm;
+    property <bool> uninstall-full;
     function open-machine(p: PeerView, adding: bool) {
         root.machine-adding = adding;
         root.machine-address = adding ? "" : p.address;
@@ -1004,8 +1008,19 @@ export component AppWindow inherits Window {
         accent-custom(c) => { root.accent-custom(c); }
         check-updates => { root.check-updates(); }
         open-link(u) => { root.open-link(u); }
+        uninstall(full) => { root.uninstall-full = full; root.uninstall-confirm = true; }
         open-log => { root.open-log(); }
         open-data-dir => { root.open-data-dir(); }
         close => { root.settings-open = false; keys.focus(); }
+    }
+
+    if root.uninstall-confirm: ConfirmDialog {
+        title: root.uninstall-full ? @tr("Désinstaller et tout supprimer ?") : @tr("Désinstaller SpeakToMe ?");
+        message: root.uninstall-full
+            ? @tr("SpeakToMe se ferme et se désinstalle, puis supprime ses données : réglages, favoris, apparences et journal. C’est définitif.")
+            : @tr("SpeakToMe se ferme et se désinstalle. Tes réglages restent sur cet ordinateur : une réinstallation les retrouve.");
+        confirm-text: root.uninstall-full ? @tr("tout supprimer") : @tr("désinstaller");
+        confirmed => { root.uninstall-confirm = false; root.uninstall(root.uninstall-full); }
+        cancel => { root.uninstall-confirm = false; }
     }
 }
